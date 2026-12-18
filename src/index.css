@@ -83,6 +83,28 @@
   }
 }
 
+@keyframes tyre-blink-red {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.015);
+  }
+}
+
+@keyframes tyre-blink-yellow {
+  0%, 100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.38;
+    transform: scale(1.015);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .tyre-mover {
     animation: tyre-shuttle 6s ease-in-out infinite;
@@ -92,6 +114,16 @@
   .tyre-spinner {
     animation: tyre-spin 6s ease-in-out infinite;
     will-change: transform;
+  }
+
+  .tyre-blink-red {
+    animation: tyre-blink-red 1s ease-in-out infinite;
+    will-change: opacity, transform;
+  }
+
+  .tyre-blink-yellow {
+    animation: tyre-blink-yellow 1.6s ease-in-out infinite;
+    will-change: opacity, transform;
   }
 }
 

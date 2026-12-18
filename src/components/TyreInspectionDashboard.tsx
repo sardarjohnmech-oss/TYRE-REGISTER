@@ -267,14 +267,40 @@ export const TyreInspectionDashboard: React.FC<
     const expired = isDotExpired(tyre?.dotYear);
     const isEditingThis = editingCardPos === pos;
 
-    const colorStyles =
+    const palette =
       severity === 'red'
-        ? 'bg-[#DC0000] border-[#a30000] text-white hover:bg-[#c20000]'
+        ? {
+            halo: 'bg-red-500/20 ring-1 ring-red-400/40 tyre-blink-red',
+            edge: '#4A1518',
+            mid: '#7A252A',
+            crown: '#9E373D',
+            groove: '#29090B',
+          }
         : severity === 'yellow'
-          ? 'bg-[#EA8C00] border-[#b86e00] text-white hover:bg-[#d68000]'
+          ? {
+              halo: 'bg-amber-400/22 ring-1 ring-amber-400/40 tyre-blink-yellow',
+              edge: '#4E3C14',
+              mid: '#7D6328',
+              crown: '#A4853A',
+              groove: '#2E2208',
+            }
           : severity === 'green'
-            ? 'bg-[#009944] border-[#007333] text-white hover:bg-[#00853b]'
-            : 'bg-slate-400 border-slate-500 text-white hover:bg-slate-500';
+            ? {
+                halo: 'bg-emerald-500/14 ring-1 ring-emerald-400/30',
+                edge: '#163325',
+                mid: '#28553F',
+                crown: '#3B7458',
+                groove: '#0C1E15',
+              }
+            : {
+                halo: 'bg-slate-200/45 ring-1 ring-slate-300/60',
+                edge: '#27303F',
+                mid: '#475569',
+                crown: '#64748B',
+                groove: '#161D28',
+              };
+
+    const gradId = `tread-${pos}-${severity}`;
 
     return (
       <button
@@ -282,21 +308,133 @@ export const TyreInspectionDashboard: React.FC<
         type="button"
         onClick={() => onInspectTyre(pos)}
         title={`${POSITION_METADATA[pos].fullLabel} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)} · DOT: ${tyre?.dotYear || 'N/A'}`}
-        className={`relative w-13 h-22 sm:w-14 sm:h-24 rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${colorStyles} ${
+        className={`group relative p-[3px] rounded-[15px] flex flex-col items-center justify-center transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
           isEditingThis ? 'ring-4 ring-[#E7F53D]' : ''
         }`}
       >
-        <span className="font-bold text-sm tracking-tight leading-none">
-          {label}
-        </span>
-        <span className="font-mono tabular-nums text-[10px] opacity-90 leading-none mt-1">
-          {formatDepth(tyre?.depthMm)}
-        </span>
-        {expired && (
-          <span className="mt-0.5 px-1 py-px bg-black/30 rounded text-[8px] font-bold tracking-wider uppercase leading-none">
-            EXP
-          </span>
-        )}
+        {/* Blinking / Glowing Outer Condition Halo */}
+        <span
+          aria-hidden="true"
+          className={`absolute inset-0 rounded-[15px] pointer-events-none ${palette.halo}`}
+        />
+
+        {/* Realistic Treaded Tyre SVG */}
+        <div className="relative w-[41px] h-[80px] sm:w-[46px] sm:h-[90px] flex items-center justify-center">
+          <svg
+            viewBox="0 0 64 120"
+            className="w-full h-full drop-shadow-[0_3px_5px_rgba(0,0,0,0.35)]"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={palette.edge} />
+                <stop offset="22%" stopColor={palette.mid} />
+                <stop offset="50%" stopColor={palette.crown} />
+                <stop offset="78%" stopColor={palette.mid} />
+                <stop offset="100%" stopColor={palette.edge} />
+              </linearGradient>
+              <linearGradient
+                id={`${gradId}-v`}
+                x1="0%"
+                y1="0%"
+                x2="0%"
+                y2="100%"
+              >
+                <stop offset="0%" stopColor="#000000" stopOpacity="0.45" />
+                <stop offset="15%" stopColor="#000000" stopOpacity="0" />
+                <stop offset="85%" stopColor="#000000" stopOpacity="0" />
+                <stop offset="100%" stopColor="#000000" stopOpacity="0.48" />
+              </linearGradient>
+            </defs>
+
+            {/* Outer Rounded Tyre Body */}
+            <rect
+              x="4"
+              y="2"
+              width="56"
+              height="116"
+              rx="17"
+              fill={`url(#${gradId})`}
+            />
+
+            {/* Main Longitudinal Circumferential Grooves */}
+            <line
+              x1="18"
+              y1="5"
+              x2="18"
+              y2="115"
+              stroke={palette.groove}
+              strokeWidth="2.4"
+            />
+            <line
+              x1="28"
+              y1="4"
+              x2="28"
+              y2="116"
+              stroke={palette.groove}
+              strokeWidth="2.2"
+            />
+            <line
+              x1="36"
+              y1="4"
+              x2="36"
+              y2="116"
+              stroke={palette.groove}
+              strokeWidth="2.2"
+            />
+            <line
+              x1="46"
+              y1="5"
+              x2="46"
+              y2="115"
+              stroke={palette.groove}
+              strokeWidth="2.4"
+            />
+
+            {/* Lateral & Angled Tread Lugs */}
+            {[10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110].map((y) => (
+              <g key={y} stroke={palette.groove} strokeWidth="2.1" strokeLinecap="round">
+                <path d={`M6 ${y} L17 ${y - 3}`} />
+                <path d={`M19 ${y - 2} L27 ${y + 2}`} />
+                <path d={`M29 ${y + 2} L35 ${y + 2}`} />
+                <path d={`M37 ${y + 2} L45 ${y - 2}`} />
+                <path d={`M47 ${y - 3} L58 ${y}`} />
+              </g>
+            ))}
+
+            {/* Cylindrical Top/Bottom Shadow Shading */}
+            <rect
+              x="4"
+              y="2"
+              width="56"
+              height="116"
+              rx="17"
+              fill={`url(#${gradId}-v)`}
+            />
+          </svg>
+
+          {/* Crisp Centered Position Label + Depth Readout */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span
+              className="font-extrabold text-[13px] tracking-tight text-white leading-none"
+              style={{
+                textShadow: '0 1px 3px rgba(0, 0, 0, 0.9), 0 0 6px rgba(0, 0, 0, 0.7)',
+              }}
+            >
+              {label}
+            </span>
+            <span
+              className="font-mono tabular-nums text-[8.5px] font-bold text-white/95 leading-none mt-1 px-1 py-px rounded bg-black/45"
+            >
+              {formatDepth(tyre?.depthMm)}
+            </span>
+            {expired && (
+              <span className="mt-0.5 px-1 py-px bg-red-600 text-white rounded text-[7.5px] font-extrabold tracking-wider uppercase leading-none shadow-xs">
+                EXP
+              </span>
+            )}
+          </div>
+        </div>
       </button>
     );
   };
@@ -304,15 +442,25 @@ export const TyreInspectionDashboard: React.FC<
   const renderSpareButton = (pos: TyrePositionKey, label: string) => {
     const tyre = selectedUnit.tyres[pos];
     const severity = getTyreSeverity(tyre);
+    const expired = isDotExpired(tyre?.dotYear);
 
-    const colorStyles =
+    const haloClass =
       severity === 'red'
-        ? 'bg-[#DC0000] border-[#a30000] text-white hover:bg-[#c20000]'
+        ? 'bg-red-500/20 ring-1 ring-red-400/40 tyre-blink-red'
         : severity === 'yellow'
-          ? 'bg-[#EA8C00] border-[#b86e00] text-white hover:bg-[#d68000]'
+          ? 'bg-amber-400/22 ring-1 ring-amber-400/40 tyre-blink-yellow'
           : severity === 'green'
-            ? 'bg-[#009944] border-[#007333] text-white hover:bg-[#00853b]'
-            : 'bg-slate-400 border-slate-500 text-white hover:bg-slate-500';
+            ? 'bg-emerald-500/14 ring-1 ring-emerald-400/30'
+            : 'bg-slate-200/45 ring-1 ring-slate-300/60';
+
+    const rubberTint =
+      severity === 'red'
+        ? '#541B1E'
+        : severity === 'yellow'
+          ? '#5A461C'
+          : severity === 'green'
+            ? '#1B3B2B'
+            : '#334155';
 
     return (
       <button
@@ -320,12 +468,59 @@ export const TyreInspectionDashboard: React.FC<
         type="button"
         onClick={() => onInspectTyre(pos)}
         title={`${POSITION_METADATA[pos].fullLabel} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)}`}
-        className={`w-15 h-15 rounded-full border-2 flex flex-col items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${colorStyles}`}
+        className="relative p-[3px] rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
       >
-        <span className="font-bold text-xs leading-none">{label}</span>
-        <span className="font-mono tabular-nums text-[10px] opacity-90 mt-0.5 leading-none">
-          {formatDepth(tyre?.depthMm)}
-        </span>
+        <span
+          aria-hidden="true"
+          className={`absolute inset-0 rounded-full pointer-events-none ${haloClass}`}
+        />
+
+        <div className="relative w-14 h-14 flex items-center justify-center">
+          <svg
+            viewBox="0 0 80 80"
+            className="w-full h-full drop-shadow-[0_3px_5px_rgba(0,0,0,0.3)]"
+            aria-hidden="true"
+          >
+            <circle cx="40" cy="40" r="37" fill={rubberTint} />
+            <circle
+              cx="40"
+              cy="40"
+              r="35.5"
+              fill="none"
+              stroke="#09090B"
+              strokeOpacity="0.45"
+              strokeWidth="3"
+              strokeDasharray="5 3"
+            />
+            <circle
+              cx="40"
+              cy="40"
+              r="26"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity="0.22"
+              strokeWidth="1.5"
+            />
+            <circle cx="40" cy="40" r="22" fill="#0F172A" fillOpacity="0.55" />
+          </svg>
+
+          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+            <span
+              className="font-extrabold text-xs text-white leading-none"
+              style={{ textShadow: '0 1px 3px rgba(0,0,0,0.9)' }}
+            >
+              {label}
+            </span>
+            <span className="font-mono tabular-nums text-[9px] font-bold text-white/95 mt-0.5 leading-none px-1 py-px rounded bg-black/40">
+              {formatDepth(tyre?.depthMm)}
+            </span>
+            {expired && (
+              <span className="mt-0.5 px-1 bg-red-600 text-white rounded text-[7px] font-extrabold leading-tight">
+                EXP
+              </span>
+            )}
+          </div>
+        </div>
       </button>
     );
   };
@@ -447,7 +642,7 @@ export const TyreInspectionDashboard: React.FC<
 
       {/* Main Two-Column Fleet View Split (Matches Reference Layout) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* LEFT COLUMN: Alerts + Metadata + Active Notifications + Interactive Schematic */}
+        {/* LEFT COLUMN: Alerts + Interactive Schematic + Metadata & Active Notifications */}
         <div className="lg:col-span-5 space-y-4">
           {/* Top Alert Pills & Print */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -476,6 +671,72 @@ export const TyreInspectionDashboard: React.FC<
               PRINT
             </button>
           </div>
+
+          {/* Interactive Auto-Detected Axle Schematic */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+            <div className="flex flex-col items-center space-y-6">
+              {axleConfig.hasFrontAxle && (
+                <div className="w-full max-w-sm flex items-center justify-between gap-1">
+                  <div className="flex items-center">
+                    {renderTyreButton('F_LH', 'L1')}
+                  </div>
+                  <div className="flex-1 flex flex-col items-center justify-center -mt-4">
+                    <span className="text-xs font-extrabold tracking-wider text-slate-500 mb-1.5">
+                      FR
+                    </span>
+                    <div className="h-[5px] w-full bg-slate-500 rounded-full" />
+                  </div>
+                  <div className="flex items-center">
+                    {renderTyreButton('F_RH', 'R1')}
+                  </div>
+                </div>
+              )}
+
+              {rearAxles.map((axle) => (
+                <div
+                  key={axle.hub}
+                  className="w-full max-w-sm flex items-center justify-between gap-1"
+                >
+                  <div className="flex items-center gap-0.5">
+                    {renderTyreButton(axle.lhOut, 'L1')}
+                    {axleConfig.rearAxleType === 'dual' &&
+                      renderTyreButton(axle.lhIn, 'L2')}
+                  </div>
+                  <div className="flex-1 flex items-center">
+                    <div className="h-[5px] flex-1 bg-slate-500" />
+                    <div className="w-10 h-10 rounded-full bg-slate-500 shadow-xs flex items-center justify-center font-extrabold text-xs text-white shrink-0">
+                      {axle.hub}
+                    </div>
+                    <div className="h-[5px] flex-1 bg-slate-500" />
+                  </div>
+                  <div className="flex items-center gap-0.5">
+                    {axleConfig.rearAxleType === 'dual' &&
+                      renderTyreButton(axle.rhIn, 'R2')}
+                    {renderTyreButton(axle.rhOut, 'R1')}
+                  </div>
+                </div>
+              ))}
+
+              {axleConfig.spareCount > 0 && (
+                <div className="w-full max-w-xs pt-2">
+                  <div className="text-center text-[10px] font-bold tracking-wider text-slate-500 uppercase mb-3">
+                    SPARE TYRES
+                  </div>
+                  <div className="flex items-center justify-center gap-8">
+                    {renderSpareButton('SPARE_1', 'ST-1')}
+                    {axleConfig.spareCount >= 2 &&
+                      renderSpareButton('SPARE_2', 'ST-2')}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <p className="text-[11px] italic text-slate-500 leading-relaxed px-1">
+            Click directly on any of the L1, R1, L2, R2 tire visual elements to
+            open the inspection form, or edit any tyre card on the right
+            directly. Changes sync immediately to the matrix.
+          </p>
 
           {/* Metadata & Active Tyre Notifications Card */}
           <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
@@ -592,7 +853,7 @@ export const TyreInspectionDashboard: React.FC<
                     </p>
                   </div>
                 ) : (
-                  <div className="space-y-2 max-h-[210px] overflow-y-auto matrix-scroll pr-1">
+                  <div className="space-y-2">
                     {notifications.map((item) => {
                       const isRed = item.severity === 'red';
                       return (
@@ -639,82 +900,25 @@ export const TyreInspectionDashboard: React.FC<
               </div>
             </div>
           </div>
-
-          <p className="text-[11px] italic text-slate-500 leading-relaxed px-1">
-            Click directly on any of the L1, R1, L2, R2 tire visual elements to
-            open the inspection form, or edit any tyre card on the right
-            directly. Changes sync immediately to the matrix.
-          </p>
-
-          {/* Bottom-Left: Interactive Auto-Detected Axle Schematic */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
-            <div className="flex flex-col items-center space-y-7">
-              {axleConfig.hasFrontAxle && (
-                <div className="w-full max-w-sm flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    {renderTyreButton('F_LH', 'L1')}
-                  </div>
-                  <div className="flex-1 flex items-center">
-                    <div className="h-[3px] flex-1 bg-slate-400" />
-                    <div className="w-9 h-9 rounded-full bg-white border border-slate-300 shadow-xs flex items-center justify-center font-bold text-xs text-slate-800 shrink-0">
-                      F1
-                    </div>
-                    <div className="h-[3px] flex-1 bg-slate-400" />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {renderTyreButton('F_RH', 'R1')}
-                  </div>
-                </div>
-              )}
-
-              {rearAxles.map((axle) => (
-                <div
-                  key={axle.hub}
-                  className="w-full max-w-sm flex items-center justify-between gap-2"
-                >
-                  <div className="flex items-center gap-2">
-                    {renderTyreButton(axle.lhOut, 'L1')}
-                    {axleConfig.rearAxleType === 'dual' &&
-                      renderTyreButton(axle.lhIn, 'L2')}
-                  </div>
-                  <div className="flex-1 flex items-center">
-                    <div className="h-[3px] flex-1 bg-slate-400" />
-                    <div className="w-9 h-9 rounded-full bg-white border border-slate-300 shadow-xs flex items-center justify-center font-bold text-xs text-slate-800 shrink-0">
-                      {axle.hub}
-                    </div>
-                    <div className="h-[3px] flex-1 bg-slate-400" />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {axleConfig.rearAxleType === 'dual' &&
-                      renderTyreButton(axle.rhIn, 'R2')}
-                    {renderTyreButton(axle.rhOut, 'R1')}
-                  </div>
-                </div>
-              ))}
-
-              {axleConfig.spareCount > 0 && (
-                <div className="w-full max-w-xs border-2 border-dashed border-slate-300 rounded-xl p-4 bg-slate-50/70">
-                  <div className="text-center text-[10px] font-bold tracking-wider text-slate-500 uppercase mb-3">
-                    SPARE TYRES
-                  </div>
-                  <div className="flex items-center justify-center gap-8">
-                    {renderSpareButton('SPARE_1', 'ST-1')}
-                    {axleConfig.spareCount >= 2 &&
-                      renderSpareButton('SPARE_2', 'ST-2')}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
         </div>
 
-        {/* RIGHT COLUMN: Stacked Direct-Edit Tyre Detail Cards (Matches Reference Right Column) */}
-        <div className="lg:col-span-7 space-y-3">
+        {/* RIGHT COLUMN: Flowchart Infographic Tyre Timeline + Direct Inline Edit */}
+        <div className="lg:col-span-7 space-y-4">
           {/* Header Bar for Right Column */}
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-xs">
-            <div className="text-xs font-bold text-slate-800">
-              Tyre Positions ({displayedPositions.length} of{' '}
-              {activePositions.length})
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-2xl px-4 py-2.5 shadow-xs">
+            <div className="flex items-center gap-3">
+              <div>
+                <div className="text-xs font-extrabold tracking-wide text-slate-900 uppercase">
+                  Tyre Inspection Flow ({displayedPositions.length} of{' '}
+                  {activePositions.length})
+                </div>
+                <div className="mt-1 flex items-center gap-1" aria-hidden="true">
+                  <span className="h-1 w-5 rounded-full bg-red-500" />
+                  <span className="h-1 w-5 rounded-full bg-amber-400" />
+                  <span className="h-1 w-5 rounded-full bg-emerald-500" />
+                  <span className="h-1 w-5 rounded-full bg-[#b5c60f]" />
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center gap-1 p-1 bg-[#F2F5DE] rounded-lg">
@@ -744,7 +948,7 @@ export const TyreInspectionDashboard: React.FC<
           </div>
 
           {displayedPositions.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-xl p-8 text-center shadow-xs">
+            <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-xs">
               <CheckCircle2 className="w-7 h-7 text-emerald-600 mx-auto mb-2" />
               <p className="text-sm font-semibold text-slate-800">
                 No Alert Positions
@@ -755,403 +959,464 @@ export const TyreInspectionDashboard: React.FC<
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {displayedPositions.map((pos) => {
-                const tyre = selectedUnit.tyres[pos];
-                const meta = POSITION_METADATA[pos];
-                const severity = getTyreSeverity(tyre);
-                const expired = isDotExpired(tyre?.dotYear);
-                const isEditing = editingCardPos === pos;
-                const posCode = getCardPositionCode(pos);
+            <div className="relative pl-1 sm:pl-2">
+              {/* Continuous Vertical Flowchart Spine */}
+              {displayedPositions.length > 1 && (
+                <div
+                  aria-hidden="true"
+                  className="absolute top-10 bottom-10 left-[99px] sm:left-[123px] w-[2px] bg-slate-200"
+                />
+              )}
 
-                const cardBorderClass =
-                  severity === 'red'
-                    ? 'border-red-300 ring-1 ring-red-100'
-                    : severity === 'yellow'
-                      ? 'border-amber-300 ring-1 ring-amber-100'
-                      : severity === 'green'
-                        ? 'border-emerald-300 ring-1 ring-emerald-50'
-                        : 'border-slate-200';
+              <div className="space-y-3.5">
+                {displayedPositions.map((pos) => {
+                  const tyre = selectedUnit.tyres[pos];
+                  const meta = POSITION_METADATA[pos];
+                  const severity = getTyreSeverity(tyre);
+                  const expired = isDotExpired(tyre?.dotYear);
+                  const isEditing = editingCardPos === pos;
+                  const posCode = getCardPositionCode(pos);
 
-                const statusPillClass =
-                  severity === 'red'
-                    ? 'bg-red-600 text-white'
-                    : severity === 'yellow'
-                      ? 'bg-amber-500 text-white'
-                      : severity === 'green'
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-400 text-white';
+                  const accentTextClass =
+                    severity === 'red'
+                      ? 'text-red-600'
+                      : severity === 'yellow'
+                        ? 'text-amber-600'
+                        : severity === 'green'
+                          ? 'text-emerald-600'
+                          : 'text-slate-400';
 
-                const statusText =
-                  severity === 'red'
-                    ? 'CRITICAL'
-                    : severity === 'yellow'
-                      ? 'WARNING'
-                      : severity === 'green'
-                        ? 'SAFE'
-                        : 'EMPTY';
+                  const rightBarClass =
+                    severity === 'red'
+                      ? 'bg-red-500'
+                      : severity === 'yellow'
+                        ? 'bg-amber-400'
+                        : severity === 'green'
+                          ? 'bg-emerald-500'
+                          : 'bg-slate-300';
 
-                const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
-                const displayPsi = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
-                const displayDate =
-                  tyre?.lastInspectedDate || selectedUnit.lastInspected;
-                const displayMileage =
-                  tyre?.mileageKm ?? selectedUnit.odometerKm;
+                  const nodeRingClass =
+                    severity === 'red'
+                      ? 'ring-2 ring-red-200 text-red-600'
+                      : severity === 'yellow'
+                        ? 'ring-2 ring-amber-200 text-amber-600'
+                        : severity === 'green'
+                          ? 'ring-2 ring-emerald-200 text-emerald-600'
+                          : 'ring-2 ring-slate-200 text-slate-400';
 
-                return (
-                  <div
-                    key={pos}
-                    className={`bg-white rounded-xl border ${cardBorderClass} p-4 shadow-xs transition-all`}
-                  >
-                    {!isEditing ? (
-                      <div className="flex flex-col gap-3">
-                        {/* Main Card Row */}
-                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                          {/* Left Position Code & Status */}
-                          <div className="sm:w-24 shrink-0 flex sm:flex-col items-center sm:items-start justify-between gap-1.5">
-                            <div>
-                              <div className="text-lg font-extrabold text-slate-900 font-mono leading-none">
-                                {posCode}
-                              </div>
-                              <div className="text-[11px] font-medium text-slate-500 mt-1">
-                                {meta.matrixGroup} · {meta.matrixCol}
-                              </div>
-                            </div>
-                            <span
-                              className={`inline-block px-2 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase ${statusPillClass}`}
-                            >
-                              {statusText}
-                            </span>
-                          </div>
+                  const statusPillClass =
+                    severity === 'red'
+                      ? 'bg-red-50 text-red-700 border border-red-200'
+                      : severity === 'yellow'
+                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                        : severity === 'green'
+                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200';
 
-                          {/* Center-Left Specs: Size, Punch #, DOT, Depth, Pressure */}
-                          <div className="flex-1 min-w-0 space-y-2">
-                            <div>
-                              <div className="text-xs font-bold text-slate-900">
-                                {displaySize}
-                              </div>
-                              <div className="text-xs font-mono text-slate-700 mt-0.5 flex flex-wrap items-center gap-1.5">
-                                <span className="font-semibold">
-                                  {tyre?.punchNumber || 'No Punch #'}
-                                </span>
-                                <span className="text-slate-400">
-                                  (DOT {tyre?.dotYear ?? '—'})
-                                </span>
-                                {expired && (
-                                  <span className="px-1.5 py-px bg-red-100 text-red-700 rounded text-[10px] font-bold">
-                                    EXPIRED
-                                  </span>
-                                )}
-                              </div>
-                            </div>
+                  const statusText =
+                    severity === 'red'
+                      ? 'CRITICAL'
+                      : severity === 'yellow'
+                        ? 'WARNING'
+                        : severity === 'green'
+                          ? 'SAFE'
+                          : 'EMPTY';
 
-                            <div className="grid grid-cols-2 gap-3 pt-1">
-                              <div>
-                                <div className="text-[10px] font-semibold text-slate-400 uppercase">
-                                  Tread Depth
-                                </div>
-                                <div
-                                  className={`text-sm font-mono font-bold tabular-nums ${
-                                    severity === 'red'
-                                      ? 'text-red-600'
-                                      : severity === 'yellow'
-                                        ? 'text-amber-600'
-                                        : 'text-slate-900'
-                                  }`}
-                                >
-                                  {formatDepth(tyre?.depthMm)}
-                                </div>
-                              </div>
-                              <div>
-                                <div className="text-[10px] font-semibold text-slate-400 uppercase">
-                                  Pressure
-                                </div>
-                                <div className="text-sm font-mono font-bold text-slate-900 tabular-nums">
-                                  {displayPsi !== null &&
-                                  displayPsi !== undefined
-                                    ? `${displayPsi} psi`
-                                    : '—'}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
+                  const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
+                  const displayPsi =
+                    tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+                  const displayDate =
+                    tyre?.lastInspectedDate || selectedUnit.lastInspected;
+                  const displayMileage =
+                    tyre?.mileageKm ?? selectedUnit.odometerKm;
 
-                          {/* Center-Right Dates & Mileage */}
-                          <div className="sm:w-44 shrink-0 space-y-2 text-xs">
-                            <div>
-                              <div className="text-[10px] font-semibold text-slate-400 uppercase">
-                                Last Inspected
-                              </div>
-                              <div className="font-semibold text-slate-800 tabular-nums">
-                                {formatDisplayDate(displayDate)}
-                              </div>
-                            </div>
-                            <div>
-                              <div className="text-[10px] font-semibold text-slate-400 uppercase">
-                                Total Mileage
-                              </div>
-                              <div className="font-mono font-semibold text-slate-800 tabular-nums">
-                                {displayMileage.toLocaleString()} km
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Far-Right Direct Edit & Modal Buttons */}
-                          <div className="flex sm:flex-col items-center justify-end gap-1.5 shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => startCardEdit(pos)}
-                              title={`Direct edit ${posCode}`}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-900 bg-[#F4F8CF] border border-[#dce87a] hover:bg-[#E7F53D] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onInspectTyre(pos)}
-                              title={`Open full inspection form for ${posCode}`}
-                              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
-                            >
-                              <Maximize2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                  return (
+                    <div
+                      key={pos}
+                      className="relative flex items-center"
+                    >
+                      {/* Left Infographic Step Label (Position Code + Axle Subtext) */}
+                      <div className="w-[74px] sm:w-[92px] pr-2.5 sm:pr-3 text-right shrink-0">
+                        <div
+                          className={`text-lg sm:text-xl font-extrabold font-mono leading-none tracking-tight ${accentTextClass}`}
+                        >
+                          {posCode}
                         </div>
-
-                        {/* Bottom Issue / Remark Strip */}
-                        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div>
-                            <span className="text-[10px] font-semibold text-slate-400 uppercase mr-2">
-                              Issues:
-                            </span>
-                            <span className="font-medium text-slate-700">
-                              {tyre?.remark
-                                ? `${tyre.condition} · ${tyre.remark}`
-                                : tyre?.condition || 'No Damage Noticed'}
-                            </span>
-                          </div>
+                        <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500 mt-1 leading-tight">
+                          {meta.matrixGroup}
+                        </div>
+                        <div className="text-[9px] font-semibold text-slate-400 leading-tight">
+                          {meta.matrixCol}
                         </div>
                       </div>
-                    ) : (
-                      /* DIRECT INLINE EDIT & UPDATE FORM INSIDE CARD */
-                      cardDraft && (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            saveCardEdit(pos);
-                          }}
-                          className="space-y-3"
+
+                      {/* Center Circular Medallion Node overlapping the white card */}
+                      <button
+                        type="button"
+                        onClick={() => onInspectTyre(pos)}
+                        title={`Inspect ${posCode} (${meta.fullLabel})`}
+                        className={`relative z-10 w-11 h-11 sm:w-12 sm:h-12 -mr-5 sm:-mr-6 rounded-full bg-white shadow-[0_6px_16px_-3px_rgba(15,23,42,0.16)] border border-slate-100 flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer ${nodeRingClass}`}
+                      >
+                        <svg
+                          viewBox="0 0 24 24"
+                          className="w-5 h-5"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.9"
+                          aria-hidden="true"
                         >
-                          <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                            <div className="flex items-center gap-2">
-                              <span className="font-mono font-extrabold text-sm text-slate-900">
-                                {posCode}
-                              </span>
-                              <span className="text-xs font-medium text-slate-500">
-                                {meta.fullLabel}
-                              </span>
-                            </div>
-                            <span className="text-[11px] font-bold text-[#667A00] bg-[#E7F53D]/40 px-2 py-0.5 rounded">
-                              Direct Edit Mode
-                            </span>
-                          </div>
+                          <circle cx="12" cy="12" r="9" />
+                          <circle cx="12" cy="12" r="3.2" />
+                          <path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21" strokeLinecap="round" />
+                        </svg>
+                      </button>
 
-                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                Punch Number
-                              </label>
-                              <input
-                                type="text"
-                                value={cardDraft.punchNumber}
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    punchNumber: e.target.value,
-                                  })
-                                }
-                                placeholder="MCH-8841"
-                                className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                              />
-                            </div>
+                      {/* Right Flowchart Card Body + Signature Right-Edge Status Bar */}
+                      <div className="flex-1 min-w-0 bg-white rounded-xl border border-slate-200/90 shadow-[0_6px_18px_-6px_rgba(72,84,12,0.14)] overflow-hidden flex items-stretch">
+                        <div className="flex-1 min-w-0 pl-8 sm:pl-9 pr-3.5 sm:pr-4 py-3.5">
+                          {!isEditing ? (
+                            <div className="flex flex-col gap-2.5">
+                              {/* Top Content Row */}
+                              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                {/* Specs: Size, Punch #, DOT, Depth, Pressure */}
+                                <div className="flex-1 min-w-0 space-y-2">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-extrabold text-slate-900">
+                                      {displaySize}
+                                    </span>
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[9px] font-bold tracking-wider uppercase ${statusPillClass}`}
+                                    >
+                                      {statusText}
+                                    </span>
+                                    {expired && (
+                                      <span className="px-1.5 py-0.5 bg-red-600 text-white rounded text-[9px] font-bold tracking-wider uppercase">
+                                        EXPIRED
+                                      </span>
+                                    )}
+                                  </div>
 
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                Tyre Size
-                              </label>
-                              <input
-                                type="text"
-                                value={cardDraft.tyreSize}
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    tyreSize: e.target.value,
-                                  })
-                                }
-                                placeholder="315/80R22.5"
-                                className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                              />
-                            </div>
+                                  <div className="text-xs font-mono text-slate-700 flex flex-wrap items-center gap-1.5">
+                                    <span className="font-bold text-slate-900">
+                                      {tyre?.punchNumber || 'No Punch #'}
+                                    </span>
+                                    <span className="text-slate-400">
+                                      (DOT {tyre?.dotYear ?? '—'})
+                                    </span>
+                                  </div>
 
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                Tread Depth (mm)
-                              </label>
-                              <input
-                                type="number"
-                                step="0.1"
-                                min="0"
-                                max="30"
-                                value={cardDraft.depthStr}
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    depthStr: e.target.value,
-                                  })
-                                }
-                                className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                              />
-                            </div>
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5">
+                                    <div>
+                                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Tread Depth
+                                      </div>
+                                      <div
+                                        className={`text-xs sm:text-sm font-mono font-bold tabular-nums ${
+                                          severity === 'red'
+                                            ? 'text-red-600'
+                                            : severity === 'yellow'
+                                              ? 'text-amber-600'
+                                              : 'text-slate-900'
+                                        }`}
+                                      >
+                                        {formatDepth(tyre?.depthMm)}
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Pressure
+                                      </div>
+                                      <div className="text-xs sm:text-sm font-mono font-bold text-slate-900 tabular-nums">
+                                        {displayPsi !== null &&
+                                        displayPsi !== undefined
+                                          ? `${displayPsi} psi`
+                                          : '—'}
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Last Inspected
+                                      </div>
+                                      <div className="text-xs font-semibold text-slate-800 tabular-nums">
+                                        {formatDisplayDate(displayDate)}
+                                      </div>
+                                    </div>
+                                    <div>
+                                      <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                                        Total Mileage
+                                      </div>
+                                      <div className="text-xs font-mono font-semibold text-slate-800 tabular-nums">
+                                        {displayMileage.toLocaleString()} km
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
 
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                Pressure (psi)
-                              </label>
-                              <input
-                                type="number"
-                                min="0"
-                                max="200"
-                                value={cardDraft.pressureStr}
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    pressureStr: e.target.value,
-                                  })
-                                }
-                                className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                              />
-                            </div>
+                                {/* Action Buttons */}
+                                <div className="flex sm:flex-col items-center justify-end gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => startCardEdit(pos)}
+                                    title={`Direct edit ${posCode}`}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-900 bg-[#F4F8CF] border border-[#dce87a] hover:bg-[#E7F53D] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
+                                    Edit
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => onInspectTyre(pos)}
+                                    title={`Open full inspection form for ${posCode}`}
+                                    className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    <Maximize2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              </div>
 
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                DOT Year
-                              </label>
-                              <input
-                                type="number"
-                                min="2015"
-                                max="2030"
-                                value={cardDraft.dotYearStr}
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    dotYearStr: e.target.value,
-                                  })
-                                }
-                                className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                              />
+                              {/* Bottom Issue / Remark Strip */}
+                              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div>
+                                  <span className="text-[10px] font-bold text-slate-400 uppercase mr-2">
+                                    Issues:
+                                  </span>
+                                  <span className="font-medium text-slate-700">
+                                    {tyre?.remark
+                                      ? `${tyre.condition} · ${tyre.remark}`
+                                      : tyre?.condition || 'No Damage Noticed'}
+                                  </span>
+                                </div>
+                              </div>
                             </div>
-
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                Condition
-                              </label>
-                              <select
-                                value={
-                                  CONDITION_OPTIONS.includes(
-                                    cardDraft.condition
-                                  )
-                                    ? cardDraft.condition
-                                    : 'Good'
-                                }
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    condition: e.target.value,
-                                  })
-                                }
-                                className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                          ) : (
+                            /* DIRECT INLINE EDIT & UPDATE FORM INSIDE FLOWCHART CARD */
+                            cardDraft && (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  saveCardEdit(pos);
+                                }}
+                                className="space-y-3"
                               >
-                                {CONDITION_OPTIONS.map((opt) => (
-                                  <option key={opt} value={opt}>
-                                    {opt}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
+                                <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-mono font-extrabold text-sm text-slate-900">
+                                      {posCode}
+                                    </span>
+                                    <span className="text-xs font-medium text-slate-500">
+                                      {meta.fullLabel}
+                                    </span>
+                                  </div>
+                                  <span className="text-[11px] font-bold text-[#667A00] bg-[#E7F53D]/40 px-2 py-0.5 rounded">
+                                    Direct Edit Mode
+                                  </span>
+                                </div>
 
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                Last Inspected
-                              </label>
-                              <input
-                                type="date"
-                                value={cardDraft.lastInspectedDate}
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    lastInspectedDate: e.target.value,
-                                  })
-                                }
-                                className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                              />
-                            </div>
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      Punch Number
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={cardDraft.punchNumber}
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          punchNumber: e.target.value,
+                                        })
+                                      }
+                                      placeholder="MCH-8841"
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    />
+                                  </div>
 
-                            <div>
-                              <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                Mileage (km)
-                              </label>
-                              <input
-                                type="number"
-                                min="0"
-                                value={cardDraft.mileageStr}
-                                onChange={(e) =>
-                                  setCardDraft({
-                                    ...cardDraft,
-                                    mileageStr: e.target.value,
-                                  })
-                                }
-                                className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                              />
-                            </div>
-                          </div>
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      Tyre Size
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={cardDraft.tyreSize}
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          tyreSize: e.target.value,
+                                        })
+                                      }
+                                      placeholder="315/80R22.5"
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    />
+                                  </div>
 
-                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
-                            <input
-                              type="text"
-                              value={cardDraft.remark}
-                              onChange={(e) =>
-                                setCardDraft({
-                                  ...cardDraft,
-                                  remark: e.target.value,
-                                })
-                              }
-                              placeholder="Workshop issue or remark..."
-                              className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                            />
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      Tread Depth (mm)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      step="0.1"
+                                      min="0"
+                                      max="30"
+                                      value={cardDraft.depthStr}
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          depthStr: e.target.value,
+                                        })
+                                      }
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    />
+                                  </div>
 
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                type="button"
-                                onClick={cancelCardEdit}
-                                className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                              <button
-                                type="submit"
-                                className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] hover:bg-[#d8e829] rounded-lg cursor-pointer"
-                              >
-                                <Check className="w-3.5 h-3.5" />
-                                Update Tyre
-                              </button>
-                            </div>
-                          </div>
-                        </form>
-                      )
-                    )}
-                  </div>
-                );
-              })}
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      Pressure (psi)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      max="200"
+                                      value={cardDraft.pressureStr}
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          pressureStr: e.target.value,
+                                        })
+                                      }
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      DOT Year
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="2015"
+                                      max="2030"
+                                      value={cardDraft.dotYearStr}
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          dotYearStr: e.target.value,
+                                        })
+                                      }
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      Condition
+                                    </label>
+                                    <select
+                                      value={
+                                        CONDITION_OPTIONS.includes(
+                                          cardDraft.condition
+                                        )
+                                          ? cardDraft.condition
+                                          : 'Good'
+                                      }
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          condition: e.target.value,
+                                        })
+                                      }
+                                      className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    >
+                                      {CONDITION_OPTIONS.map((opt) => (
+                                        <option key={opt} value={opt}>
+                                          {opt}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      Last Inspected
+                                    </label>
+                                    <input
+                                      type="date"
+                                      value={cardDraft.lastInspectedDate}
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          lastInspectedDate: e.target.value,
+                                        })
+                                      }
+                                      className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    />
+                                  </div>
+
+                                  <div>
+                                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                                      Mileage (km)
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      value={cardDraft.mileageStr}
+                                      onChange={(e) =>
+                                        setCardDraft({
+                                          ...cardDraft,
+                                          mileageStr: e.target.value,
+                                        })
+                                      }
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    />
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                                  <input
+                                    type="text"
+                                    value={cardDraft.remark}
+                                    onChange={(e) =>
+                                      setCardDraft({
+                                        ...cardDraft,
+                                        remark: e.target.value,
+                                      })
+                                    }
+                                    placeholder="Workshop issue or remark..."
+                                    className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                  />
+
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={cancelCardEdit}
+                                      className="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                                    >
+                                      Cancel
+                                    </button>
+                                    <button
+                                      type="submit"
+                                      className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] hover:bg-[#d8e829] rounded-lg cursor-pointer"
+                                    >
+                                      <Check className="w-3.5 h-3.5" />
+                                      Update Tyre
+                                    </button>
+                                  </div>
+                                </div>
+                              </form>
+                            )
+                          )}
+                        </div>
+
+                        {/* Signature Right-Edge Status Bar */}
+                        <div
+                          aria-hidden="true"
+                          className={`w-2 sm:w-2.5 shrink-0 ${rightBarClass}`}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
