@@ -1,0 +1,6 @@
+{
+  "name": "Fleet Tyre Register & Inspection",
+  "description": "Master fleet tyre register matrix and interactive auto-detected axle inspection management system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

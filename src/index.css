@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #f6f8eb;
+    color: #0f172a;
+  }
+
+  .font-display {
+    font-family: 'Archivo', 'Plus Jakarta Sans', sans-serif;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.soft-card {
+  background-color: #ffffff;
+  border-radius: 22px;
+  box-shadow: 0 12px 30px -10px rgba(72, 84, 12, 0.12);
+  border: 1px solid #e7ecc4;
+}
+
+.soft-pill {
+  background-color: #ffffff;
+  border-radius: 9999px;
+  box-shadow: 0 6px 18px -6px rgba(72, 84, 12, 0.16);
+  border: 1px solid #e2e8be;
+}
+
+/* Custom crisp scrollbars for the matrix and notification list */
+.matrix-scroll::-webkit-scrollbar {
+  height: 9px;
+  width: 9px;
+}
+
+.matrix-scroll::-webkit-scrollbar-track {
+  background: #f1f4de;
+  border-radius: 9999px;
+}
+
+.matrix-scroll::-webkit-scrollbar-thumb {
+  background: #c7d18e;
+  border-radius: 9999px;
+  border: 2px solid #f1f4de;
+}
+
+.matrix-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a5b452;
+}
+
+.tyre-track {
+  container-type: inline-size;
+}
+
+@keyframes tyre-shuttle {
+  0% {
+    transform: translateX(max(0px, calc(100cqw - 100%)));
+  }
+  50% {
+    transform: translateX(0px);
+  }
+  100% {
+    transform: translateX(max(0px, calc(100cqw - 100%)));
+  }
+}
+
+@keyframes tyre-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-720deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tyre-mover {
+    animation: tyre-shuttle 6s ease-in-out infinite;
+    will-change: transform;
+  }
+
+  .tyre-spinner {
+    animation: tyre-spin 6s ease-in-out infinite;
+    will-change: transform;
+  }
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+}

@@ -1,0 +1,73 @@
+export type TyrePositionKey =
+  | 'F_LH'
+  | 'F_RH'
+  | 'R1_LH_IN'
+  | 'R1_LH_OUT'
+  | 'R1_RH_IN'
+  | 'R1_RH_OUT'
+  | 'R2_LH_IN'
+  | 'R2_LH_OUT'
+  | 'R2_RH_IN'
+  | 'R2_RH_OUT'
+  | 'R3_LH_IN'
+  | 'R3_LH_OUT'
+  | 'R3_RH_IN'
+  | 'R3_RH_OUT'
+  | 'SPARE_1'
+  | 'SPARE_2';
+
+export type VehicleCategory =
+  | 'Pickup'
+  | 'Trailer'
+  | 'Truck'
+  | 'Prime Mover'
+  | 'Bus';
+
+export type TyreSeverity = 'green' | 'yellow' | 'red' | 'unassigned';
+
+export interface AxleConfig {
+  profileLabel: string;
+  hasFrontAxle: boolean;
+  rearAxleCount: 1 | 2 | 3;
+  rearAxleType: 'single' | 'dual';
+  spareCount: 0 | 1 | 2;
+}
+
+export interface TyreRecord {
+  punchNumber: string;
+  depthMm: number | null;
+  dotYear: number | null;
+  condition: string;
+  remark: string;
+  tyreSize?: string;
+  pressurePsi?: number | null;
+  mountedDate?: string;
+  lastInspectedDate?: string;
+  mileageKm?: number | null;
+}
+
+export interface FleetUnit {
+  id: string;
+  unitNumber: string;
+  description: string;
+  category: VehicleCategory;
+  axleConfig: AxleConfig;
+  lastInspected: string; // YYYY-MM-DD
+  odometerKm: number;
+  odometerDate: string; // YYYY-MM-DD
+  remark: string;
+  tyres: Partial<Record<TyrePositionKey, TyreRecord>>;
+}
+
+export interface TyreNotification {
+  id: string;
+  position: TyrePositionKey;
+  severity: 'red' | 'yellow';
+  badge: 'RED' | 'WARN';
+  shortCode: string;
+  title: string;
+  reason: string;
+}
+
+export type AlertFilter = 'all' | 'red' | 'yellow' | 'good';
+export type ViewMode = 'matrix' | 'inspection';
