@@ -6,10 +6,12 @@ import {
   Eye,
   Filter,
   MoreVertical,
+  Pencil,
   Plus,
   Search,
   Trash2,
   Truck,
+  Upload,
   X,
 } from 'lucide-react';
 import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
@@ -32,10 +34,12 @@ import {
   buildAutoPatchFromReceipt,
   exportFleetToCSV,
   findDuplicatePunchInFleet,
+  formatDotCode,
   formatDualDepth,
   formatTableDate,
   getActivePositions,
   getDefaultTyreSpec,
+  getDotExpiryInfo,
   getPositionDisplayLabel,
   getRegisterLocationCode,
   getTyreSeverity,
@@ -46,6 +50,9 @@ import {
   inferTyreMake,
   inferTyrePattern,
   isDotExpired,
+  isLowTreadDepth,
+  isWarningTreadDepth,
+  parseDotValue,
   parseDualDepthInput,
 } from '../utils/tyreUtils';
 
@@ -71,6 +78,8 @@ interface TyreRegisterMatrixProps {
   ) => void;
   onAutoFillNotice?: (message: string) => void;
   onOpenAddUnit: () => void;
+  onOpenImportFleet: () => void;
+  onEditUnit: (unit: FleetUnit) => void;
   onPrintMatrix: (orientation: PrintOrientation) => void;
   onPrintSingleUnit: (unitId: string) => void;
 }
@@ -124,6 +133,8 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
   onUpdateUnitDevices,
   onAutoFillNotice,
   onOpenAddUnit,
+  onOpenImportFleet,
+  onEditUnit,
   onPrintMatrix,
   onPrintSingleUnit,
 }) => {
@@ -574,10 +585,9 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
         onUpdateTyre(unitId, position, { pattern: val.toUpperCase() });
         break;
       case 'dotYear': {
-        const parsedYear = parseInt(val, 10);
+        const parsedDot = parseDotValue(val);
         onUpdateTyre(unitId, position, {
-          dotYear:
-            val === '' || Number.isNaN(parsedYear) ? null : parsedYear,
+          dotYear: val === '' || parsedDot === null ? null : parsedDot,
         });
         break;
       }
@@ -887,6 +897,15 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
 
         {/* Floating Pill Action Buttons */}
         <div className="flex flex-wrap items-center gap-3 relative">
+          <button
+            type="button"
+            onClick={onOpenImportFleet}
+            className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#758A00]" />
+            <span>Import</span>
+          </button>
+
           <button
             type="button"
             onClick={() => exportFleetToCSV(filteredUnits)}
@@ -1352,7 +1371,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                   {unit.unitNumber}
                                 </button>
 
-                                <div className="mt-1.5 flex items-center justify-center gap-1">
+                                <div className="mt-1.5 flex items-center justify-center gap-0.5">
                                   <button
                                     type="button"
                                     onClick={() => onSelectUnit(unit.id)}
@@ -1361,6 +1380,16 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     className="p-1 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
                                   >
                                     <Eye className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() => onEditUnit(unit)}
+                                    title={`Edit ${unit.unitNumber} axle configuration & details`}
+                                    aria-label={`Edit ${unit.unitNumber} axle configuration`}
+                                    className="p-1 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
+                                  >
+                                    <Pencil className="w-3.5 h-3.5" />
                                   </button>
 
                                   <div className="relative">
@@ -1380,7 +1409,18 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     </button>
 
                                     {openActionUnitId === unit.id && (
-                                      <div className="absolute left-0 top-7 z-50 w-44 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 text-left">
+                                      <div className="absolute left-0 top-7 z-50 w-48 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 text-left">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenActionUnitId(null);
+                                            onEditUnit(unit);
+                                          }}
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <Pencil className="w-3.5 h-3.5 text-[#667A00]" />
+                                          Edit Unit / Axle Config
+                                        </button>
                                         <button
                                           type="button"
                                           onClick={() => {
@@ -1748,47 +1788,65 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                             </td>
 
                             {/* DOT */}
-                            <td
-                              onClick={() => {
-                                if (!isEditingField('dotYear')) {
-                                  startEditingTyre(unit, pos, 'dotYear');
-                                }
-                              }}
-                              title="Click to edit DOT Year"
-                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] cursor-text whitespace-nowrap ${
-                                dotExpired
-                                  ? 'text-red-700 font-bold'
-                                  : 'text-slate-700'
-                              }`}
-                            >
-                              {isEditingField('dotYear') ? (
-                                <input
-                                  autoFocus
-                                  type="number"
-                                  min="2015"
-                                  max="2030"
-                                  value={draftValue}
-                                  onChange={(e) =>
-                                    setDraftValue(e.target.value)
-                                  }
-                                  onBlur={commitEdit}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') commitEdit();
-                                    if (e.key === 'Escape') cancelEdit();
+                            {(() => {
+                              const dotInfo = hasData
+                                ? getDotExpiryInfo(tyre?.dotYear)
+                                : null;
+                              const isExpiredCell = Boolean(dotInfo?.isExpired);
+                              return (
+                                <td
+                                  onClick={() => {
+                                    if (!isEditingField('dotYear')) {
+                                      startEditingTyre(unit, pos, 'dotYear');
+                                    }
                                   }}
-                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
-                                />
-                              ) : (
-                                <span className="inline-flex items-center justify-center gap-1">
-                                  <span>{tyre?.dotYear ?? '—'}</span>
-                                  {dotExpired && (
-                                    <span className="px-1 py-px rounded bg-red-600 text-white text-[8px] font-extrabold leading-none">
-                                      EXP
+                                  title={
+                                    dotInfo?.tooltip ??
+                                    'Click to edit DOT (WWYY e.g. 3426 or YYYY e.g. 2024)'
+                                  }
+                                  className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] cursor-text whitespace-nowrap ${
+                                    isExpiredCell
+                                      ? 'bg-red-100/90 text-red-700 font-extrabold'
+                                      : 'text-slate-700'
+                                  }`}
+                                >
+                                  {isEditingField('dotYear') ? (
+                                    <input
+                                      autoFocus
+                                      type="text"
+                                      inputMode="numeric"
+                                      maxLength={4}
+                                      placeholder="WWYY / YYYY"
+                                      value={draftValue}
+                                      onChange={(e) =>
+                                        setDraftValue(
+                                          e.target.value.replace(/\D/g, '')
+                                        )
+                                      }
+                                      onBlur={commitEdit}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') commitEdit();
+                                        if (e.key === 'Escape') cancelEdit();
+                                      }}
+                                      className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                    />
+                                  ) : (
+                                    <span className="inline-flex items-center justify-center gap-1">
+                                      <span>
+                                        {tyre?.dotYear
+                                          ? formatDotCode(tyre.dotYear)
+                                          : '—'}
+                                      </span>
+                                      {isExpiredCell && (
+                                        <span className="px-1 py-px rounded bg-red-600 text-white text-[8px] font-extrabold leading-none">
+                                          EXP
+                                        </span>
+                                      )}
                                     </span>
                                   )}
-                                </span>
-                              )}
-                            </td>
+                                </td>
+                              );
+                            })()}
 
                             {/* Mounting Date */}
                             <td
@@ -1852,35 +1910,57 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                             </td>
 
                             {/* Dual Tread Depth (Outer | Inner) */}
-                            <td
-                              onClick={() => {
-                                if (!isEditingField('depth')) {
-                                  startEditingTyre(unit, pos, 'depth');
-                                }
-                              }}
-                              title="Click to edit Depth (e.g. 10.3 | 10.2 or 8.5)"
-                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] font-semibold text-slate-800 cursor-text whitespace-nowrap`}
-                            >
-                              {isEditingField('depth') ? (
-                                <input
-                                  autoFocus
-                                  type="text"
-                                  value={draftValue}
-                                  placeholder="10.3 | 10.2"
-                                  onChange={(e) =>
-                                    setDraftValue(e.target.value)
-                                  }
-                                  onBlur={commitEdit}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') commitEdit();
-                                    if (e.key === 'Escape') cancelEdit();
+                            {(() => {
+                              const lowTread =
+                                hasData && isLowTreadDepth(tyre);
+                              const warnTread =
+                                hasData &&
+                                !lowTread &&
+                                isWarningTreadDepth(tyre);
+                              return (
+                                <td
+                                  onClick={() => {
+                                    if (!isEditingField('depth')) {
+                                      startEditingTyre(unit, pos, 'depth');
+                                    }
                                   }}
-                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
-                                />
-                              ) : (
-                                displayDepth
-                              )}
-                            </td>
+                                  title={
+                                    lowTread
+                                      ? 'Low tread depth (≤ 3.0mm) — Replace soon'
+                                      : warnTread
+                                        ? 'Warning tread depth (3.1–4.0mm)'
+                                        : 'Click to edit Depth (e.g. 10.3 | 10.2 or 8.5)'
+                                  }
+                                  className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] cursor-text whitespace-nowrap ${
+                                    lowTread
+                                      ? 'text-red-600 font-extrabold'
+                                      : warnTread
+                                        ? 'text-amber-700 font-bold'
+                                        : 'font-semibold text-slate-800'
+                                  }`}
+                                >
+                                  {isEditingField('depth') ? (
+                                    <input
+                                      autoFocus
+                                      type="text"
+                                      value={draftValue}
+                                      placeholder="10.3 | 10.2"
+                                      onChange={(e) =>
+                                        setDraftValue(e.target.value)
+                                      }
+                                      onBlur={commitEdit}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') commitEdit();
+                                        if (e.key === 'Escape') cancelEdit();
+                                      }}
+                                      className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                    />
+                                  ) : (
+                                    displayDepth
+                                  )}
+                                </td>
+                              );
+                            })()}
 
                             {/* Air Pressure */}
                             <td

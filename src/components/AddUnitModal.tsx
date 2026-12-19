@@ -6,8 +6,10 @@ import { TpmsBadge, WheelySafeBadge } from './DeviceBadges';
 
 interface AddUnitModalProps {
   existingUnitNumbers: string[];
+  editingUnit?: FleetUnit | null;
   onClose: () => void;
   onAddUnit: (unit: FleetUnit) => void;
+  onUpdateUnit?: (unitId: string, patch: Partial<FleetUnit>) => void;
 }
 
 const CATEGORIES: VehicleCategory[] = [
@@ -20,21 +22,42 @@ const CATEGORIES: VehicleCategory[] = [
 
 export const AddUnitModal: React.FC<AddUnitModalProps> = ({
   existingUnitNumbers,
+  editingUnit,
   onClose,
   onAddUnit,
+  onUpdateUnit,
 }) => {
-  const [unitNumber, setUnitNumber] = useState('');
-  const [description, setDescription] = useState('');
-  const [manualOverride, setManualOverride] = useState(false);
+  const isEditing = Boolean(editingUnit);
+  const [unitNumber, setUnitNumber] = useState(editingUnit?.unitNumber ?? '');
+  const [description, setDescription] = useState(
+    editingUnit?.description ?? ''
+  );
+  const [manualOverride, setManualOverride] = useState(isEditing);
 
-  const [category, setCategory] = useState<VehicleCategory>('Truck');
-  const [hasFrontAxle, setHasFrontAxle] = useState(true);
-  const [rearAxleCount, setRearAxleCount] = useState<1 | 2 | 3>(2);
-  const [rearAxleType, setRearAxleType] = useState<'single' | 'dual'>('dual');
-  const [spareCount, setSpareCount] = useState<0 | 1 | 2>(2);
-  const [odometerKm, setOdometerKm] = useState('0');
-  const [wheelySafeInstalled, setWheelySafeInstalled] = useState(false);
-  const [tpmsInstalled, setTpmsInstalled] = useState(false);
+  const [category, setCategory] = useState<VehicleCategory>(
+    editingUnit?.category ?? 'Truck'
+  );
+  const [hasFrontAxle, setHasFrontAxle] = useState(
+    editingUnit?.axleConfig.hasFrontAxle ?? true
+  );
+  const [rearAxleCount, setRearAxleCount] = useState<1 | 2 | 3>(
+    editingUnit?.axleConfig.rearAxleCount ?? 2
+  );
+  const [rearAxleType, setRearAxleType] = useState<'single' | 'dual'>(
+    editingUnit?.axleConfig.rearAxleType ?? 'dual'
+  );
+  const [spareCount, setSpareCount] = useState<0 | 1 | 2>(
+    editingUnit?.axleConfig.spareCount ?? 2
+  );
+  const [odometerKm, setOdometerKm] = useState(
+    editingUnit ? String(editingUnit.odometerKm) : '0'
+  );
+  const [wheelySafeInstalled, setWheelySafeInstalled] = useState(
+    Boolean(editingUnit?.wheelySafeInstalled)
+  );
+  const [tpmsInstalled, setTpmsInstalled] = useState(
+    Boolean(editingUnit?.tpmsInstalled)
+  );
   const [error, setError] = useState('');
 
   const handleDescriptionChange = (val: string) => {
@@ -83,7 +106,9 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
       setError('Vehicle Description is required.');
       return;
     }
+    const originalUnitNum = editingUnit?.unitNumber.trim().toUpperCase();
     if (
+      cleanUnit !== originalUnitNum &&
       existingUnitNumbers.some(
         (num) => num.trim().toUpperCase() === cleanUnit
       )
@@ -94,6 +119,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
 
     const today = new Date().toISOString().slice(0, 10);
     const km = parseInt(odometerKm, 10);
+    const cleanKm = Number.isNaN(km) ? 0 : Math.max(0, km);
 
     const axleConfig: AxleConfig = {
       profileLabel: buildProfileLabel(),
@@ -103,6 +129,20 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
       spareCount,
     };
 
+    if (editingUnit && onUpdateUnit) {
+      onUpdateUnit(editingUnit.id, {
+        unitNumber: cleanUnit,
+        description: cleanDesc,
+        category,
+        axleConfig,
+        odometerKm: cleanKm,
+        wheelySafeInstalled,
+        tpmsInstalled,
+      });
+      onClose();
+      return;
+    }
+
     const newUnit: FleetUnit = {
       id: cleanUnit,
       unitNumber: cleanUnit,
@@ -110,7 +150,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
       category,
       axleConfig,
       lastInspected: today,
-      odometerKm: Number.isNaN(km) ? 0 : Math.max(0, km),
+      odometerKm: cleanKm,
       odometerDate: today,
       remark: 'New unit added to fleet register.',
       wheelySafeInstalled,
@@ -141,11 +181,12 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                 id="add-unit-title"
                 className="text-base font-bold text-slate-900"
               >
-                Add New Fleet Unit
+                {isEditing ? `Edit Unit · ${editingUnit?.unitNumber}` : 'Add New Fleet Unit'}
               </h2>
               <p className="text-xs text-slate-500">
-                Axle configuration auto-detects from description or can be set
-                manually.
+                {isEditing
+                  ? 'Update unit details, axle configuration, and installed safety devices.'
+                  : 'Axle configuration auto-detects from description or can be set manually.'}
               </p>
             </div>
           </div>
@@ -371,7 +412,14 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
             </div>
 
             <div className="text-xs font-medium text-slate-700 pt-1">
-              Profile: <span className="font-semibold">{buildProfileLabel()}</span>
+              Profile: <span className="font-semibold">{buildProfileLabel()}</span>{' '}
+              <span className="text-slate-400">
+                ·{' '}
+                {(hasFrontAxle ? 2 : 0) +
+                  rearAxleCount * (rearAxleType === 'dual' ? 4 : 2) +
+                  spareCount}{' '}
+                tyre positions
+              </span>
             </div>
           </div>
 
@@ -458,7 +506,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
               type="submit"
               className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] cursor-pointer"
             >
-              Add Unit to Register
+              {isEditing ? 'Save Changes' : 'Add Unit to Register'}
             </button>
           </div>
         </form>

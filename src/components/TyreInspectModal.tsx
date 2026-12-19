@@ -10,10 +10,12 @@ import {
   buildAutoPatchFromReceipt,
   findDuplicatePunchInFleet,
   getDefaultTyreSpec,
+  formatDotCode,
+  getDotExpiryInfo,
   getPositionDisplayLabel,
   getResolvedTyreDepths,
   getTyreSeverity,
-  isDotExpired,
+  parseDotValue,
 } from '../utils/tyreUtils';
 
 interface TyreInspectModalProps {
@@ -148,7 +150,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
 
   const parsedPressure =
     pressureStr.trim() === '' ? null : parseInt(pressureStr, 10);
-  const parsedDot = dotYearStr.trim() === '' ? null : parseInt(dotYearStr, 10);
+  const parsedDot = dotYearStr.trim() === '' ? null : parseDotValue(dotYearStr);
 
   const previewRecord: TyreRecord = {
     punchNumber: punchNumber.trim().toUpperCase(),
@@ -186,7 +188,8 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
     position
   );
   const severity = getTyreSeverity(previewRecord);
-  const dotExpired = isDotExpired(previewRecord.dotYear);
+  const dotInfo = getDotExpiryInfo(previewRecord.dotYear);
+  const dotExpired = Boolean(dotInfo?.isExpired);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -368,24 +371,32 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                 htmlFor="dot-input"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                DOT / Manufacture Year
+                DOT Code (WWYY) or Year
               </label>
               <input
                 id="dot-input"
-                type="number"
-                min="2015"
-                max="2030"
+                type="text"
+                inputMode="numeric"
+                maxLength={4}
                 value={dotYearStr}
-                onChange={(e) => setDotYearStr(e.target.value)}
-                placeholder="e.g. 2024"
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                onChange={(e) =>
+                  setDotYearStr(e.target.value.replace(/\D/g, ''))
+                }
+                placeholder="e.g. 3426 or 2024"
+                className={`w-full px-3 py-2 text-sm font-mono tabular-nums border rounded-lg focus:outline-none ${
+                  dotExpired
+                    ? 'bg-red-50 border-red-400 text-red-700 font-bold focus:ring-2 focus:ring-red-200'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60'
+                }`}
               />
-              <p className="text-[11px] text-slate-500 mt-1">
-                {dotExpired
-                  ? `DOT ${previewRecord.dotYear} is expired (≤ 2021).`
-                  : previewRecord.dotYear
-                    ? `Valid DOT (expires after ${previewRecord.dotYear + 5}).`
-                    : 'Enter 4-digit DOT year.'}
+              <p
+                className={`text-[11px] mt-1 font-medium ${
+                  dotExpired ? 'text-red-600' : 'text-slate-500'
+                }`}
+              >
+                {dotInfo
+                  ? dotInfo.tooltip
+                  : 'Enter 4-digit WWYY (e.g. 3426 = W34/2026) or YYYY.'}
               </p>
             </div>
 
@@ -461,7 +472,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                   previewRecord.depthMm <= 3.0
                   ? 'Critical Status (Red): Tread Depth ≤ 3.0mm and DOT Expired'
                   : dotExpired
-                    ? `Critical Status (Red): DOT ${previewRecord.dotYear} Expired`
+                    ? `Critical Status (Red): ${dotInfo ? `DOT ${dotInfo.code}` : `DOT ${formatDotCode(previewRecord.dotYear)}`} Expired`
                     : 'Critical Status (Red): Tread Depth ≤ 3.0mm'
                 : severity === 'yellow'
                   ? 'Warning Status (Yellow): Tread Depth between 3.1mm and 4.0mm'

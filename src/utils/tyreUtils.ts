@@ -10,8 +10,9 @@ import {
   VehicleCategory,
 } from '../types/fleet';
 
-export const CURRENT_YEAR = 2026;
-export const DOT_EXPIRED_CUTOFF_YEAR = 2021; // 5+ years old in 2026 (<= 2021)
+export const CURRENT_YEAR = new Date().getFullYear();
+export const DOT_EXPIRY_YEARS = 5;
+export const DOT_EXPIRED_CUTOFF_YEAR = CURRENT_YEAR - DOT_EXPIRY_YEARS; // 5+ years old
 
 export const ALL_POSITION_KEYS: TyrePositionKey[] = [
   'F_LH',
@@ -162,79 +163,189 @@ export function detectAxleProfileFromDescription(
 ): { category: VehicleCategory; axleConfig: AxleConfig } {
   const desc = `${unitNumber} ${description}`.toUpperCase();
 
-  if (desc.includes('TRAILER') || desc.includes('GORICA') || desc.includes('MAMMUT')) {
+  // Detect explicit spare override text inside description (e.g., "1 SPARE", "2 SPARES", "NO SPARE")
+  const detectSpareOverride = (fallback: 0 | 1 | 2): 0 | 1 | 2 => {
+    if (/\b(NO|ZERO|0)\s*SPARE/.test(desc)) return 0;
+    if (/\b1\s*SPARE/.test(desc)) return 1;
+    if (/\b2\s*SPARE/.test(desc)) return 2;
+    return fallback;
+  };
+
+  const makeLabel = (
+    cat: VehicleCategory,
+    hasFront: boolean,
+    rearCount: 1 | 2 | 3,
+    rearType: 'single' | 'dual',
+    spareCount: 0 | 1 | 2,
+    tag?: string
+  ) => {
+    const totalAxles = (hasFront ? 1 : 0) + rearCount;
+    const frontPart = hasFront ? 'Front + ' : 'No Front Steer, ';
+    const rearPart = `${rearCount} ${rearType === 'dual' ? 'Dual' : 'Single'} Rear${rearCount > 1 ? 's' : ''}`;
+    const sparePart = `${spareCount} Spare${spareCount === 1 ? '' : 's'}`;
+    return `${totalAxles}-Axle ${tag ?? cat} (${frontPart}${rearPart} + ${sparePart})`;
+  };
+
+  // Trailers (no front steer axle)
+  if (
+    desc.includes('TRAILER') ||
+    desc.includes('GORICA') ||
+    desc.includes('MAMMUT') ||
+    desc.includes('LOW BED') ||
+    desc.includes('LOWBED') ||
+    desc.includes('FLAT BED') ||
+    desc.includes('FLATBED') ||
+    desc.includes('SEMI ')
+  ) {
+    const rearCount: 1 | 2 | 3 =
+      /\b2\s*-?\s*AXLE/.test(desc) || desc.includes('TANDEM')
+        ? 2
+        : /\b1\s*-?\s*AXLE/.test(desc) || desc.includes('SINGLE AXLE')
+          ? 1
+          : 3;
+    const spareCount = detectSpareOverride(2);
     return {
       category: 'Trailer',
       axleConfig: {
-        profileLabel: '3-Axle Trailer (No Front Steer, 3 Dual Rears + 2 Spares)',
+        profileLabel: makeLabel('Trailer', false, rearCount, 'dual', spareCount),
         hasFrontAxle: false,
-        rearAxleCount: 3,
+        rearAxleCount: rearCount,
         rearAxleType: 'dual',
-        spareCount: 2,
+        spareCount,
       },
     };
   }
 
-  if (desc.includes('PRIME MOVER') || desc.includes('6X4') || desc.includes('ASTRA')) {
+  // Prime Movers
+  if (
+    desc.includes('PRIME MOVER') ||
+    desc.includes('PRIMEMOVER') ||
+    desc.includes('TRACTOR HEAD') ||
+    desc.includes('ASTRA') ||
+    desc.includes('6X4')
+  ) {
+    const is4x2 = desc.includes('4X2');
+    const rearCount: 1 | 2 | 3 = is4x2 ? 1 : 2;
+    const spareCount = detectSpareOverride(is4x2 ? 1 : 2);
     return {
       category: 'Prime Mover',
       axleConfig: {
-        profileLabel: '3-Axle Prime Mover (Front + 2 Dual Rears + 2 Spares)',
+        profileLabel: makeLabel('Prime Mover', true, rearCount, 'dual', spareCount),
         hasFrontAxle: true,
-        rearAxleCount: 2,
+        rearAxleCount: rearCount,
         rearAxleType: 'dual',
-        spareCount: 2,
+        spareCount,
       },
     };
   }
 
-  if (desc.includes('COASTER') || desc.includes('MINI BUS')) {
+  // 8x4 / 4-axle heavy rigid trucks
+  if (desc.includes('8X4') || /\b4\s*-?\s*AXLE/.test(desc)) {
+    const spareCount = detectSpareOverride(2);
+    return {
+      category: 'Truck',
+      axleConfig: {
+        profileLabel: makeLabel('Truck', true, 3, 'dual', spareCount, 'Heavy Truck'),
+        hasFrontAxle: true,
+        rearAxleCount: 3,
+        rearAxleType: 'dual',
+        spareCount,
+      },
+    };
+  }
+
+  // Buses & Coasters
+  if (desc.includes('COASTER') || desc.includes('MINI BUS') || desc.includes('MINIBUS')) {
+    const spareCount = detectSpareOverride(1);
     return {
       category: 'Bus',
       axleConfig: {
-        profileLabel: '2-Axle Mini Bus (Front + 1 Dual Rear + 1 Spare)',
+        profileLabel: makeLabel('Bus', true, 1, 'dual', spareCount, 'Mini Bus'),
         hasFrontAxle: true,
         rearAxleCount: 1,
         rearAxleType: 'dual',
-        spareCount: 1,
+        spareCount,
       },
     };
   }
 
-  if (desc.includes('BUS') || desc.includes('ASHOK LEYLAND') || desc.includes('SEATER') || desc.startsWith('VB-')) {
+  if (
+    desc.includes('BUS') ||
+    desc.includes('ASHOK LEYLAND') ||
+    desc.includes('SEATER') ||
+    desc.startsWith('VB-')
+  ) {
+    const spareCount = detectSpareOverride(1);
     return {
       category: 'Bus',
       axleConfig: {
-        profileLabel: '2-Axle Heavy Bus (Front + 1 Dual Rear + 1 Spare)',
+        profileLabel: makeLabel('Bus', true, 1, 'dual', spareCount, 'Heavy Bus'),
         hasFrontAxle: true,
         rearAxleCount: 1,
         rearAxleType: 'dual',
-        spareCount: 1,
+        spareCount,
       },
     };
   }
 
-  if (desc.includes('PICKUP') || desc.includes('HILUX') || desc.includes('D/C') || desc.startsWith('VP-')) {
+  // Pickups, SUVs, light vans
+  if (
+    desc.includes('PICKUP') ||
+    desc.includes('HILUX') ||
+    desc.includes('D/C') ||
+    desc.includes('S/C') ||
+    desc.includes('HIACE') ||
+    desc.includes('VAN') ||
+    desc.includes('SUV') ||
+    desc.includes('LAND CRUISER') ||
+    desc.includes('PRADO') ||
+    desc.startsWith('VP-')
+  ) {
+    const spareCount = detectSpareOverride(1);
     return {
       category: 'Pickup',
       axleConfig: {
-        profileLabel: '2-Axle Light (Front + 1 Single Rear + 1 Spare)',
+        profileLabel: makeLabel('Pickup', true, 1, 'single', spareCount, 'Light'),
         hasFrontAxle: true,
         rearAxleCount: 1,
         rearAxleType: 'single',
-        spareCount: 1,
+        spareCount,
       },
     };
   }
 
+  // 4x2 light/medium rigid trucks (Canter, Dyna, Elf, 2-axle)
+  if (
+    desc.includes('4X2') ||
+    desc.includes('CANTER') ||
+    desc.includes('DYNA') ||
+    desc.includes('ISUZU NPR') ||
+    desc.includes('ELF') ||
+    /\b2\s*-?\s*AXLE/.test(desc)
+  ) {
+    const spareCount = detectSpareOverride(1);
+    return {
+      category: 'Truck',
+      axleConfig: {
+        profileLabel: makeLabel('Truck', true, 1, 'dual', spareCount),
+        hasFrontAxle: true,
+        rearAxleCount: 1,
+        rearAxleType: 'dual',
+        spareCount,
+      },
+    };
+  }
+
+  // Default: 3-axle truck (Water Tanker, Tipper, Cargo, 6-wheel/10-wheel)
+  const spareCount = detectSpareOverride(2);
   return {
     category: 'Truck',
     axleConfig: {
-      profileLabel: '3-Axle Truck (Front + 2 Dual Rears + 2 Spares)',
+      profileLabel: makeLabel('Truck', true, 2, 'dual', spareCount),
       hasFrontAxle: true,
       rearAxleCount: 2,
       rearAxleType: 'dual',
-      spareCount: 2,
+      spareCount,
     },
   };
 }
@@ -276,11 +387,149 @@ export function getActivePositions(config: AxleConfig): TyrePositionKey[] {
   return ALL_POSITION_KEYS.filter((pos) => isPositionActive(config, pos));
 }
 
-export function isDotExpired(dotYear: number | null | undefined): boolean {
-  if (dotYear === null || dotYear === undefined || Number.isNaN(dotYear)) {
-    return false;
+export function parseDotValue(raw?: string | number | null): number | null {
+  if (raw === null || raw === undefined) return null;
+  const digits = String(raw).replace(/\D/g, '');
+  if (!digits) return null;
+  if (/^(19|20)\d{2}$/.test(digits)) {
+    return parseInt(digits, 10);
   }
-  return dotYear <= DOT_EXPIRED_CUTOFF_YEAR;
+  if (digits.length === 3 || digits.length === 4) {
+    const num = parseInt(digits, 10);
+    const week = Math.floor(num / 100);
+    if (week >= 1 && week <= 53) {
+      return num;
+    }
+    const yy = num % 100;
+    return yy >= 50 ? 1900 + yy : 2000 + yy;
+  }
+  return null;
+}
+
+export function formatDotCode(raw?: string | number | null): string {
+  if (raw === null || raw === undefined || raw === '') return '—';
+  const digits = String(raw).replace(/\D/g, '');
+  if (!digits) return String(raw).trim() || '—';
+  if (/^(19|20)\d{2}$/.test(digits)) return digits;
+  if (digits.length === 3) return `0${digits}`;
+  return digits;
+}
+
+export interface DotExpiryInfo {
+  code: string;
+  week: number | null;
+  year: number;
+  expiryYear: number;
+  isExpired: boolean;
+  expiryLabel: string;
+  tooltip: string;
+}
+
+export function getDotExpiryInfo(
+  raw?: string | number | null,
+  referenceDate: Date = new Date()
+): DotExpiryInfo | null {
+  if (raw === null || raw === undefined || raw === '') return null;
+  const digits = String(raw).replace(/\D/g, '');
+  if (!digits) return null;
+
+  const currentYear = referenceDate.getFullYear();
+
+  // 4-digit calendar year (e.g. 2021, 2024, 2026)
+  if (/^(19|20)\d{2}$/.test(digits)) {
+    const year = parseInt(digits, 10);
+    const expiryYear = year + DOT_EXPIRY_YEARS;
+    const isExpired = year <= currentYear - DOT_EXPIRY_YEARS;
+    return {
+      code: digits,
+      week: null,
+      year,
+      expiryYear,
+      isExpired,
+      expiryLabel: isExpired ? `Expired (${expiryYear})` : `Exp ${expiryYear}`,
+      tooltip: isExpired
+        ? `DOT ${digits} (${year}) · EXPIRED (${DOT_EXPIRY_YEARS}+ years old)`
+        : `DOT ${digits} (${year}) · Valid (expires after ${expiryYear})`,
+    };
+  }
+
+  // Standard 4-digit WWYY (e.g. 3426 -> Week 34 of 2026) or 3-digit WYY (e.g. 526 -> Week 5 of 2026)
+  if (digits.length === 3 || digits.length === 4) {
+    const padded = digits.length === 3 ? `0${digits}` : digits;
+    const week = parseInt(padded.slice(0, 2), 10);
+    const yy = parseInt(padded.slice(2, 4), 10);
+    if (Number.isNaN(week) || Number.isNaN(yy) || week < 1 || week > 53) {
+      return null;
+    }
+    const year = yy >= 50 ? 1900 + yy : 2000 + yy;
+    const mfgDate = new Date(year, 0, 1 + (week - 1) * 7);
+    const expiryDate = new Date(
+      year + DOT_EXPIRY_YEARS,
+      mfgDate.getMonth(),
+      mfgDate.getDate()
+    );
+    const isExpired = referenceDate.getTime() >= expiryDate.getTime();
+    const mfgMonth = mfgDate.toLocaleString('en-US', { month: 'short' });
+    const expiryMonth = expiryDate.toLocaleString('en-US', { month: 'short' });
+    const expiryYear = expiryDate.getFullYear();
+    const weekStr = String(week).padStart(2, '0');
+    return {
+      code: padded,
+      week,
+      year,
+      expiryYear,
+      isExpired,
+      expiryLabel: isExpired
+        ? `Expired ${expiryMonth} ${expiryYear}`
+        : `Exp ${expiryMonth} ${expiryYear}`,
+      tooltip: `DOT ${padded}: Week ${weekStr} of ${year} (${mfgMonth} ${year}) · ${
+        isExpired
+          ? `EXPIRED (${expiryMonth} ${expiryYear})`
+          : `Expires ${expiryMonth} ${expiryYear}`
+      }`,
+    };
+  }
+
+  return null;
+}
+
+export function isDotExpired(raw?: string | number | null): boolean {
+  return Boolean(getDotExpiryInfo(raw)?.isExpired);
+}
+
+export function isLowTreadDepth(tyre?: TyreRecord): boolean {
+  if (!tyre) return false;
+  const resolved = getResolvedTyreDepths(tyre);
+  const candidates = [resolved.outer, resolved.inner, tyre.depthMm].filter(
+    (v): v is number => v !== null && v !== undefined && !Number.isNaN(v)
+  );
+  if (candidates.length === 0) return false;
+  return Math.min(...candidates) <= 3.0;
+}
+
+export function isWarningTreadDepth(tyre?: TyreRecord): boolean {
+  if (!tyre) return false;
+  const resolved = getResolvedTyreDepths(tyre);
+  const candidates = [resolved.outer, resolved.inner, tyre.depthMm].filter(
+    (v): v is number => v !== null && v !== undefined && !Number.isNaN(v)
+  );
+  if (candidates.length === 0) return false;
+  const min = Math.min(...candidates);
+  return min > 3.0 && min <= 4.0;
+}
+
+export function isLowTreadString(raw?: string | null): boolean {
+  if (!raw || !raw.trim()) return false;
+  const parsed = parseDualDepthInput(raw);
+  const candidates = [
+    parsed.depthOuterMm,
+    parsed.depthInnerMm,
+    parsed.depthMm,
+  ].filter(
+    (v): v is number => v !== null && v !== undefined && !Number.isNaN(v)
+  );
+  if (candidates.length === 0) return false;
+  return Math.min(...candidates) <= 3.0;
 }
 
 export function getTyreSeverity(tyre?: TyreRecord): TyreSeverity {
@@ -331,6 +580,12 @@ export function getUnitNotifications(unit: FleetUnit): TyreNotification[] {
     }
 
     if (dotExpired && tyre.dotYear) {
+      const dotInfo = getDotExpiryInfo(tyre.dotYear);
+      const dotLabel = dotInfo
+        ? dotInfo.week !== null
+          ? `DOT ${dotInfo.code} (W${String(dotInfo.week).padStart(2, '0')}/${dotInfo.year})`
+          : `DOT ${dotInfo.code}`
+        : `DOT ${tyre.dotYear}`;
       notifications.push({
         id: `${pos}-dot-red`,
         position: pos,
@@ -338,7 +593,7 @@ export function getUnitNotifications(unit: FleetUnit): TyreNotification[] {
         badge: 'RED',
         shortCode: code,
         title: `${code}-EXPIRED`,
-        reason: `DOT ${tyre.dotYear} Expired (${posLabel})`,
+        reason: `${dotLabel} Expired (${posLabel})`,
       });
     }
 
@@ -816,9 +1071,9 @@ export function buildAutoPatchFromReceipt(
   if (receipt.tyrePattern?.trim()) {
     patch.pattern = receipt.tyrePattern.trim().toUpperCase();
   }
-  const parsedYear = parseDotToYear(receipt.dot);
-  if (parsedYear !== null) {
-    patch.dotYear = parsedYear;
+  const parsedDot = parseDotValue(receipt.dot);
+  if (parsedDot !== null) {
+    patch.dotYear = parsedDot;
   }
   if (receipt.originalTreadDepth?.trim()) {
     const parsedDepth = parseDualDepthInput(receipt.originalTreadDepth);
@@ -1138,7 +1393,7 @@ export function applyMountingLogToFleet(
       ? targetUnit.tyres[rotatedFromPos]
       : undefined;
     const receiptMatch = buildAutoPatchFromReceipt(cleanPunch, inventoryRows);
-    const parsedDot = parseDotToYear(log.dot);
+    const parsedDot = parseDotValue(log.dot);
     const parsedDepth = log.demountingTreadDepth.trim()
       ? parseDualDepthInput(log.demountingTreadDepth)
       : null;

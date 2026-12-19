@@ -24,9 +24,11 @@ import {
   findDuplicatePunchInFleet,
   formatDepth,
   formatDisplayDate,
+  formatDotCode,
   formatDualDepth,
   getActivePositions,
   getDefaultTyreSpec,
+  getDotExpiryInfo,
   getPositionDisplayLabel,
   getRegisterLocationCode,
   getResolvedTyreDepths,
@@ -36,6 +38,7 @@ import {
   hasTyreRecordData,
   inferTyreMake,
   isDotExpired,
+  parseDotValue,
 } from '../utils/tyreUtils';
 
 interface TyreInspectionDashboardProps {
@@ -335,7 +338,7 @@ export const TyreInspectionDashboard: React.FC<
     const parsedDot =
       cardDraft.dotYearStr.trim() === ''
         ? null
-        : parseInt(cardDraft.dotYearStr, 10);
+        : parseDotValue(cardDraft.dotYearStr);
     const parsedMileage =
       cardDraft.mileageStr.trim() === ''
         ? null
@@ -1278,7 +1281,7 @@ export const TyreInspectionDashboard: React.FC<
                                     {tyre?.punchNumber || 'No Punch #'}
                                   </span>
                                   <span className="text-slate-400">
-                                    (DOT {tyre?.dotYear ?? '—'})
+                                    (DOT {formatDotCode(tyre?.dotYear)})
                                   </span>
                                 </div>
 
@@ -1509,21 +1512,50 @@ export const TyreInspectionDashboard: React.FC<
 
                                   <div>
                                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                      DOT Year
+                                      DOT (WWYY / YYYY)
                                     </label>
-                                    <input
-                                      type="number"
-                                      min="2015"
-                                      max="2030"
-                                      value={cardDraft.dotYearStr}
-                                      onChange={(e) =>
-                                        setCardDraft({
-                                          ...cardDraft,
-                                          dotYearStr: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                                    />
+                                    {(() => {
+                                      const draftDotInfo = getDotExpiryInfo(
+                                        cardDraft.dotYearStr
+                                      );
+                                      return (
+                                        <>
+                                          <input
+                                            type="text"
+                                            inputMode="numeric"
+                                            maxLength={4}
+                                            placeholder="3426 / 2024"
+                                            value={cardDraft.dotYearStr}
+                                            onChange={(e) =>
+                                              setCardDraft({
+                                                ...cardDraft,
+                                                dotYearStr:
+                                                  e.target.value.replace(
+                                                    /\D/g,
+                                                    ''
+                                                  ),
+                                              })
+                                            }
+                                            className={`w-full px-2.5 py-1.5 text-xs font-mono border rounded-lg focus:outline-none ${
+                                              draftDotInfo?.isExpired
+                                                ? 'bg-red-50 border-red-400 text-red-700 font-bold'
+                                                : 'border-slate-300 focus:border-[#b5c60f]'
+                                            }`}
+                                          />
+                                          {draftDotInfo && (
+                                            <p
+                                              className={`text-[10px] mt-0.5 font-medium ${
+                                                draftDotInfo.isExpired
+                                                  ? 'text-red-600'
+                                                  : 'text-slate-500'
+                                              }`}
+                                            >
+                                              {draftDotInfo.expiryLabel}
+                                            </p>
+                                          )}
+                                        </>
+                                      );
+                                    })()}
                                   </div>
 
                                   <div>

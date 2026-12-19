@@ -10,6 +10,7 @@ import {
 import {
   formatDepth,
   formatDisplayDate,
+  formatDotCode,
   formatDualDepth,
   formatTableDate,
   getActivePositions,
@@ -24,6 +25,9 @@ import {
   inferTyreMake,
   inferTyrePattern,
   isDotExpired,
+  isLowTreadDepth,
+  isLowTreadString,
+  isWarningTreadDepth,
 } from '../utils/tyreUtils';
 
 import { PrintOrientation } from './PrintMenuButton';
@@ -627,7 +631,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                           {tyre?.punchNumber || 'No Punch #'}
                         </div>
                         <div className="text-slate-400 leading-tight">
-                          DOT {tyre?.dotYear ?? '—'}
+                          DOT {formatDotCode(tyre?.dotYear)}
                         </div>
                       </div>
                     </div>
@@ -1162,7 +1166,13 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                     <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-bold whitespace-nowrap`}>
                       {row.fitmentPosition || '—'}
                     </td>
-                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                    <td
+                      className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap ${
+                        isLowTreadString(row.demountingTreadDepth)
+                          ? 'text-red-600 font-extrabold'
+                          : 'font-semibold'
+                      }`}
+                    >
                       {row.demountingTreadDepth || ''}
                     </td>
                     <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
@@ -1485,10 +1495,12 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                             : '—')}
                       </td>
                       <td
-                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap ${
+                          expired ? 'bg-red-100/90 text-red-700 font-bold' : ''
+                        }`}
                       >
-                        <span className={expired ? 'text-red-700 font-bold' : ''}>
-                          {tyre?.dotYear ?? '—'}
+                        <span>
+                          {tyre?.dotYear ? formatDotCode(tyre.dotYear) : '—'}
                         </span>
                         {expired && (
                           <span
@@ -1516,9 +1528,9 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                       </td>
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono font-bold whitespace-nowrap ${
-                          sev === 'red'
-                            ? 'text-red-700'
-                            : sev === 'yellow'
+                          hasData && isLowTreadDepth(tyre)
+                            ? 'text-red-600 font-extrabold'
+                            : hasData && isWarningTreadDepth(tyre)
                               ? 'text-amber-700'
                               : 'text-slate-900'
                         }`}

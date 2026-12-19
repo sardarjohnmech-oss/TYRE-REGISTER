@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { MountingActionType, MountingLogRow } from '../types/fleet';
 import { InventoryDraft, MountingDraft } from '../utils/reportImport';
-import { formatTableDate } from '../utils/tyreUtils';
+import { formatTableDate, isLowTreadString } from '../utils/tyreUtils';
 import { ImportMode, ImportReportModal } from './ImportReportModal';
 import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
 import { TableScrollShell } from './TableScrollShell';
@@ -260,6 +260,8 @@ export const MountingReport: React.FC<MountingReportProps> = ({
       inputType?: 'text' | 'date' | 'number';
       mono?: boolean;
       className?: string;
+      valueClassName?: string;
+      title?: string;
     }
   ) => {
     const isEditing =
@@ -271,7 +273,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
         onClick={() => {
           if (!isEditing) startEdit(row, field);
         }}
-        title="Click to edit inline"
+        title={opts?.title ?? 'Click to edit inline'}
         className={`border-b border-b-slate-200 border-r border-slate-200 px-2.5 py-2 text-center cursor-text hover:bg-[#F7FAE0] transition-colors ${
           opts?.mono ? 'font-mono' : ''
         } ${opts?.className ?? ''}`}
@@ -292,7 +294,11 @@ export const MountingReport: React.FC<MountingReportProps> = ({
             }`}
           />
         ) : (
-          <span className={isEmpty ? 'text-slate-300' : 'text-slate-800'}>
+          <span
+            className={
+              isEmpty ? 'text-slate-300' : (opts?.valueClassName ?? 'text-slate-800')
+            }
+          >
             {display}
           </span>
         )}
@@ -713,16 +719,26 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                             'text-[11px] whitespace-nowrap font-bold text-slate-900',
                         }
                       )}
-                      {renderTextCell(
-                        row,
-                        'demountingTreadDepth',
-                        row.demountingTreadDepth || '—',
-                        {
-                          mono: true,
-                          className:
-                            'text-[11px] whitespace-nowrap font-semibold',
-                        }
-                      )}
+                      {(() => {
+                        const lowTread = isLowTreadString(
+                          row.demountingTreadDepth
+                        );
+                        return renderTextCell(
+                          row,
+                          'demountingTreadDepth',
+                          row.demountingTreadDepth || '—',
+                          {
+                            mono: true,
+                            title: lowTread
+                              ? 'Low tread depth (≤ 3.0mm)'
+                              : 'Click to edit inline',
+                            className: 'text-[11px] whitespace-nowrap font-semibold',
+                            valueClassName: lowTread
+                              ? 'text-red-600 font-extrabold'
+                              : 'text-slate-800',
+                          }
+                        );
+                      })()}
                       {renderTextCell(row, 'dot', row.dot || '—', {
                         mono: true,
                         className: 'text-[11px] whitespace-nowrap tabular-nums',

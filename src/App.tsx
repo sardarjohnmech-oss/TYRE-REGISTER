@@ -9,6 +9,7 @@ import {
   TableProperties,
 } from 'lucide-react';
 import { AddUnitModal } from './components/AddUnitModal';
+import { FleetImportMode, ImportFleetModal } from './components/ImportFleetModal';
 import { HeaderBanner } from './components/HeaderBanner';
 import { ImportMode } from './components/ImportReportModal';
 import { InventoryReceiptReport } from './components/InventoryReceiptReport';
@@ -114,6 +115,8 @@ export default function App() {
   const [inspectingPosition, setInspectingPosition] =
     useState<TyrePositionKey | null>(null);
   const [showAddUnit, setShowAddUnit] = useState(false);
+  const [showImportFleet, setShowImportFleet] = useState(false);
+  const [editingUnit, setEditingUnit] = useState<FleetUnit | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [printMode, setPrintMode] = useState<
     'matrix' | 'unit' | 'allUnits' | 'inventory' | 'mounting' | 'orderReceipt'
@@ -261,6 +264,85 @@ export default function App() {
     setUnits((prev) => [newUnit, ...prev]);
     setShowAddUnit(false);
     setSelectedUnitId(newUnit.id);
+  };
+
+  const handleUpdateUnit = (unitId: string, patch: Partial<FleetUnit>) => {
+    setUnits((prev) =>
+      prev.map((unit) => (unit.id === unitId ? { ...unit, ...patch } : unit))
+    );
+    showNotice(
+      `Updated unit ${patch.unitNumber ?? unitId} axle configuration & details.`
+    );
+  };
+
+  const handleImportFleetUnits = (
+    incoming: FleetUnit[],
+    mode: FleetImportMode
+  ) => {
+    if (incoming.length === 0) return;
+
+    if (mode === 'replace') {
+      setUnits(incoming);
+      if (incoming[0]) setSelectedUnitId(incoming[0].id);
+      showNotice(
+        `Fleet import complete: Replaced Fleet Register with ${incoming.length} imported unit${incoming.length === 1 ? '' : 's'}.`
+      );
+      return;
+    }
+
+    const existingByNum = new Map<string, FleetUnit>();
+    for (const u of units) {
+      existingByNum.set(u.unitNumber.trim().toUpperCase(), u);
+    }
+
+    const incomingByNum = new Map<string, FleetUnit>();
+    for (const inc of incoming) {
+      incomingByNum.set(inc.unitNumber.trim().toUpperCase(), inc);
+    }
+
+    let added = 0;
+    let updated = 0;
+    let skipped = 0;
+
+    const nextList = units.map((u) => {
+      if (mode !== 'merge') return u;
+      const match = incomingByNum.get(u.unitNumber.trim().toUpperCase());
+      if (!match) return u;
+      updated += 1;
+      return {
+        ...u,
+        description: match.description || u.description,
+        category: match.category,
+        axleConfig: match.axleConfig,
+        odometerKm: match.odometerKm > 0 ? match.odometerKm : u.odometerKm,
+        remark:
+          match.remark && match.remark !== 'Imported from fleet list.'
+            ? match.remark
+            : u.remark,
+        wheelySafeInstalled:
+          match.wheelySafeInstalled || u.wheelySafeInstalled,
+        tpmsInstalled: match.tpmsInstalled || u.tpmsInstalled,
+      };
+    });
+
+    const toAdd: FleetUnit[] = [];
+    for (const inc of incoming) {
+      const key = inc.unitNumber.trim().toUpperCase();
+      if (existingByNum.has(key)) {
+        if (mode === 'append') skipped += 1;
+      } else {
+        toAdd.push(inc);
+        added += 1;
+      }
+    }
+
+    setUnits(toAdd.length > 0 ? [...toAdd, ...nextList] : nextList);
+
+    const parts: string[] = [];
+    if (added > 0) parts.push(`${added} added`);
+    if (updated > 0) parts.push(`${updated} updated (tyre data preserved)`);
+    if (skipped > 0) parts.push(`${skipped} existing skipped`);
+    showNotice(`Fleet import complete: ${parts.join(' · ')}.`);
   };
 
   const handleClearTyreEntries = (
@@ -897,6 +979,8 @@ export default function App() {
               onUpdateUnitDevices={handleUpdateUnitDevices}
               onAutoFillNotice={showNotice}
               onOpenAddUnit={() => setShowAddUnit(true)}
+              onOpenImportFleet={() => setShowImportFleet(true)}
+              onEditUnit={(unit) => setEditingUnit(unit)}
               onPrintMatrix={(orientation) =>
                 triggerPrint('matrix', orientation)
               }
@@ -991,6 +1075,26 @@ export default function App() {
           existingUnitNumbers={units.map((u) => u.unitNumber)}
           onClose={() => setShowAddUnit(false)}
           onAddUnit={handleAddUnit}
+        />
+      )}
+
+      {/* Edit Existing Unit / Axle Configuration Modal */}
+      {editingUnit && (
+        <AddUnitModal
+          editingUnit={editingUnit}
+          existingUnitNumbers={units.map((u) => u.unitNumber)}
+          onClose={() => setEditingUnit(null)}
+          onAddUnit={handleAddUnit}
+          onUpdateUnit={handleUpdateUnit}
+        />
+      )}
+
+      {/* Import Fleet List Modal */}
+      {showImportFleet && (
+        <ImportFleetModal
+          existingUnitNumbers={units.map((u) => u.unitNumber)}
+          onClose={() => setShowImportFleet(false)}
+          onImport={handleImportFleetUnits}
         />
       )}
     </div>
