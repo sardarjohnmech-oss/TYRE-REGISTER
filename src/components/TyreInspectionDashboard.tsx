@@ -4,10 +4,10 @@ import {
   CheckCircle2,
   Maximize2,
   Pencil,
-  Printer,
   Search,
   X,
 } from 'lucide-react';
+import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
 import { FleetUnit, TyrePositionKey, TyreRecord } from '../types/fleet';
 import {
   formatDepth,
@@ -37,7 +37,7 @@ interface TyreInspectionDashboardProps {
     unitId: string,
     patch: { lastInspected?: string; odometerKm?: number; odometerDate?: string }
   ) => void;
-  onPrintUnit: () => void;
+  onPrintUnit: (orientation: PrintOrientation) => void;
 }
 
 const CONDITION_OPTIONS = [
@@ -643,14 +643,11 @@ export const TyreInspectionDashboard: React.FC<
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={onPrintUnit}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold tracking-wide text-slate-800 hover:bg-slate-50 transition-colors shadow-xs whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Printer className="w-3.5 h-3.5 text-emerald-600" />
-              PRINT
-            </button>
+            <PrintMenuButton
+              onPrint={onPrintUnit}
+              variant="dashboard"
+              label="PRINT"
+            />
           </div>
 
           {/* Interactive Auto-Detected Axle Schematic */}

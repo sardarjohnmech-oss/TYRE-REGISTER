@@ -3,10 +3,10 @@ import React from 'react';
 export const HeaderBanner: React.FC = () => {
   return (
     <header className="w-full mb-4">
-      <div className="relative w-full h-[76px] sm:h-[88px] rounded-full bg-[#E7F53D] shadow-[0_10px_26px_-10px_rgba(132,158,12,0.45)] flex items-center justify-between gap-4 sm:gap-6 pl-8 sm:pl-14 pr-2 sm:pr-3 overflow-hidden border border-[#d4e325]">
-        {/* Ultra-Bold Industrial TYRE (black) + REGISTER (white) Title */}
-        <div className="flex items-center select-none shrink-0">
-          <h1 className="font-display font-black text-3xl sm:text-[46px] uppercase tracking-[0.05em] leading-none flex items-center gap-3 sm:gap-4">
+      <div className="tyre-track relative w-full h-[76px] sm:h-[88px] rounded-full bg-[#E7F53D] shadow-[0_10px_26px_-10px_rgba(132,158,12,0.45)] flex items-center overflow-hidden border border-[#d4e325]">
+        {/* Full-width Title Layer wiped/revealed by the rolling wheel center */}
+        <div className="tyre-text-wipe relative z-10 w-full h-full flex items-center pl-11 sm:pl-16 pr-20 select-none pointer-events-none">
+          <h1 className="font-display font-black text-3xl sm:text-[46px] uppercase tracking-[0.05em] leading-none flex items-center gap-3 sm:gap-4 whitespace-nowrap">
             <span
               className="text-[#090D16]"
               style={{
@@ -28,14 +28,13 @@ export const HeaderBanner: React.FC = () => {
           </h1>
         </div>
 
-        {/* Rolling Tyre Track (moves left and right continuously inside the panel) */}
-        <div className="tyre-track flex-1 h-full flex items-center min-w-[68px]">
-          <div className="tyre-mover shrink-0 flex items-center justify-center">
-            <svg
-              viewBox="0 0 120 120"
-              className="tyre-spinner w-[64px] h-[64px] sm:w-[78px] sm:h-[78px] drop-shadow-[0_4px_8px_rgba(0,0,0,0.35)]"
-              aria-hidden="true"
-            >
+        {/* Full-width Rolling Tyre riding in front of the wipe edge */}
+        <div className="tyre-mover absolute left-0 top-1/2 -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+          <svg
+            viewBox="0 0 120 120"
+            className="tyre-spinner w-[64px] h-[64px] sm:w-[76px] sm:h-[76px] drop-shadow-[0_4px_8px_rgba(0,0,0,0.35)]"
+            aria-hidden="true"
+          >
             {/* Outer treaded tyre */}
             <circle cx="60" cy="60" r="56" fill="#18181B" />
             {/* Tread lugs around circumference */}
@@ -133,8 +132,7 @@ export const HeaderBanner: React.FC = () => {
               strokeWidth="1.5"
             />
             <circle cx="60" cy="60" r="6" fill="#0F172A" />
-            </svg>
-          </div>
+          </svg>
         </div>
       </div>
     </header>

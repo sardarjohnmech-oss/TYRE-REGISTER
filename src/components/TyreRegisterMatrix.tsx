@@ -6,11 +6,11 @@ import {
   Filter,
   MoreVertical,
   Plus,
-  Printer,
   Search,
   Truck,
   X,
 } from 'lucide-react';
+import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
 import {
   AlertFilter,
   FleetUnit,
@@ -49,7 +49,7 @@ interface TyreRegisterMatrixProps {
   ) => void;
   onUpdateUnitRemark: (unitId: string, remark: string) => void;
   onOpenAddUnit: () => void;
-  onPrintMatrix: () => void;
+  onPrintMatrix: (orientation: PrintOrientation) => void;
   onPrintSingleUnit: (unitId: string) => void;
 }
 
@@ -415,10 +415,10 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
         </div>
       </div>
 
-      {/* Top 3 Elevated White Summary Cards (Exact Reference Grid) */}
+      {/* Top 2 Elevated White Summary Cards */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Card 1: Fleet Tyre Health Donut + Category Breakdown */}
-        <div className="lg:col-span-5 soft-card p-5 flex flex-col sm:flex-row items-center gap-5">
+        <div className="lg:col-span-7 soft-card p-5 flex flex-col sm:flex-row items-center gap-6">
           {/* Donut Chart */}
           <div className="relative w-24 h-24 shrink-0 flex items-center justify-center">
             <svg className="w-24 h-24 -rotate-90" viewBox="0 0 96 96">
@@ -551,7 +551,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
         </div>
 
         {/* Card 2: Gradient Square Alert Counter Card */}
-        <div className="lg:col-span-4 soft-card p-5 flex items-center gap-5">
+        <div className="lg:col-span-5 soft-card p-5 flex items-center gap-5">
           <button
             type="button"
             onClick={() =>
@@ -615,58 +615,6 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
             </div>
           </div>
         </div>
-
-        {/* Card 3: Fleet Units Card */}
-        <div className="lg:col-span-3 soft-card p-5 flex flex-col justify-between">
-          <div className="flex items-start justify-between gap-2">
-            <h2 className="text-sm font-bold text-slate-900">Fleet Units</h2>
-            <div className="text-right">
-              <div className="text-[11px] font-semibold text-[#667A00] leading-tight">
-                Number of
-                <br />
-                vehicles
-              </div>
-              <div className="text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {units.length}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center mt-3">
-            <div className="flex -space-x-2">
-              {units.slice(0, 3).map((u, idx) => (
-                <button
-                  key={u.id}
-                  type="button"
-                  onClick={() => onSelectUnit(u.id)}
-                  title={`${u.unitNumber} · ${u.description}`}
-                  className={`w-10 h-10 rounded-xl border-2 border-white shadow-sm flex items-center justify-center text-[10px] font-mono font-bold cursor-pointer transition-transform hover:-translate-y-0.5 ${
-                    idx === 0
-                      ? 'bg-slate-900 text-white'
-                      : idx === 1
-                        ? 'bg-[#E7F53D] text-slate-950'
-                        : 'bg-slate-700 text-white'
-                  }`}
-                >
-                  {u.unitNumber.slice(0, 2)}
-                </button>
-              ))}
-            </div>
-            {units.length > 3 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCategoryFilter('All');
-                  onChangeAlertFilter('all');
-                }}
-                title="Show all fleet units"
-                className="-ml-2 w-10 h-10 rounded-xl border-2 border-white bg-[#E7F53D] text-slate-950 text-xs font-extrabold shadow-sm flex items-center justify-center cursor-pointer hover:bg-[#d7e828]"
-              >
-                +{units.length - 3}
-              </button>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* Search Bar & Floating Action Pills */}
@@ -705,14 +653,11 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
             <span>Export CSV</span>
           </button>
 
-          <button
-            type="button"
-            onClick={onPrintMatrix}
-            className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Printer className="w-3.5 h-3.5 text-[#758A00]" />
-            <span>Print</span>
-          </button>
+          <PrintMenuButton
+            onPrint={onPrintMatrix}
+            variant="pill"
+            label="Print"
+          />
 
           <button
             type="button"

@@ -19,18 +19,27 @@ import {
   isDotExpired,
 } from '../utils/tyreUtils';
 
+import { PrintOrientation } from './PrintMenuButton';
+
 interface PrintViewsProps {
   mode: 'matrix' | 'unit';
+  orientation: PrintOrientation;
   units: FleetUnit[];
   selectedUnit: FleetUnit;
 }
 
 export const PrintViews: React.FC<PrintViewsProps> = ({
   mode,
+  orientation,
   units,
   selectedUnit,
 }) => {
+  const pageStyle = (
+    <style>{`@media print { @page { size: ${orientation}; margin: 7mm; } }`}</style>
+  );
+
   if (mode === 'unit') {
+    const isPortrait = orientation === 'portrait';
     const { axleConfig } = selectedUnit;
     const activePositions = getActivePositions(axleConfig);
     const defaultSpec = getDefaultTyreSpec(selectedUnit.category);
@@ -119,10 +128,14 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
         >
           <span
             aria-hidden="true"
-            className={`w-5 h-1.5 rounded-full mb-1 ${palette.dotClass}`}
+            className={`w-4 h-1 rounded-full mb-0.5 ${palette.dotClass}`}
           />
 
-          <div className="relative w-[38px] h-[74px] flex items-center justify-center">
+          <div
+            className={`relative flex items-center justify-center ${
+              isPortrait ? 'w-[30px] h-[58px]' : 'w-[34px] h-[64px]'
+            }`}
+          >
             <svg
               viewBox="0 0 64 120"
               className="w-full h-full"
@@ -237,9 +250,13 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
         >
           <span
             aria-hidden="true"
-            className={`w-5 h-1.5 rounded-full mb-1 ${dotClass}`}
+            className={`w-4 h-1 rounded-full mb-0.5 ${dotClass}`}
           />
-          <div className="relative w-12 h-12 flex items-center justify-center">
+          <div
+            className={`relative flex items-center justify-center ${
+              isPortrait ? 'w-10 h-10' : 'w-11 h-11'
+            }`}
+          >
             <svg viewBox="0 0 80 80" className="w-full h-full" aria-hidden="true">
               <circle cx="40" cy="40" r="37" fill={rubberTint} />
               <circle
@@ -284,487 +301,616 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
       );
     };
 
-    return (
-      <div className="hidden print:block bg-[#F6F8EB] text-slate-900 p-4 rounded-2xl">
-        {/* Top Unit Header Banner matching App Design */}
-        <div className="bg-white rounded-2xl border border-slate-200 px-5 py-3 mb-3 flex items-center justify-between gap-4 print-avoid-break">
+    const schematicCard = (
+      <div className="bg-white border border-slate-200 rounded-2xl p-3 print-avoid-break">
+        <div className="flex flex-col items-center space-y-2.5">
+          {axleConfig.hasFrontAxle && (
+            <div className="w-full flex items-center gap-1.5">
+              <span className="w-5 h-5 rounded-full bg-slate-900 text-[#E7F53D] text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-2">
+                1
+              </span>
+              <div className="flex-1 flex items-center justify-between gap-1">
+                {renderPrintTyre('F_LH', 'L1')}
+                <div className="flex-1 flex flex-col items-center justify-center -mt-3">
+                  <span className="text-[9px] font-extrabold tracking-wider text-slate-500 uppercase mb-1">
+                    AXLE 1 · FR
+                  </span>
+                  <div className="h-[4px] w-full bg-slate-500 rounded-full" />
+                </div>
+                {renderPrintTyre('F_RH', 'R1')}
+              </div>
+            </div>
+          )}
+
+          {rearAxles.map((axle) => (
+            <div key={axle.key} className="w-full flex items-center gap-1.5">
+              <span className="w-5 h-5 rounded-full bg-slate-900 text-[#E7F53D] text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-2">
+                {axle.serialNum}
+              </span>
+              <div className="flex-1 flex items-center justify-between gap-1">
+                <div className="flex items-center gap-1">
+                  {renderPrintTyre(axle.lhOut, 'L1')}
+                  {axleConfig.rearAxleType === 'dual' &&
+                    renderPrintTyre(axle.lhIn, 'L2')}
+                </div>
+                <div className="flex-1 flex items-center pt-2">
+                  <div className="h-[4px] flex-1 bg-slate-500" />
+                  <div className="w-7 h-7 rounded-full bg-slate-500 flex items-center justify-center font-extrabold text-[11px] text-white shrink-0">
+                    {axle.serialNum}
+                  </div>
+                  <div className="h-[4px] flex-1 bg-slate-500" />
+                </div>
+                <div className="flex items-center gap-1">
+                  {axleConfig.rearAxleType === 'dual' &&
+                    renderPrintTyre(axle.rhIn, 'R2')}
+                  {renderPrintTyre(axle.rhOut, 'R1')}
+                </div>
+              </div>
+            </div>
+          ))}
+
+          {axleConfig.spareCount > 0 && (
+            <div className="w-full pt-0.5">
+              <div className="text-center text-[8.5px] font-bold tracking-wider text-slate-500 uppercase mb-1.5">
+                SPARE TYRES
+              </div>
+              <div className="flex items-center justify-center gap-6">
+                {renderPrintSpare('SPARE_1', 'ST-1')}
+                {axleConfig.spareCount >= 2 &&
+                  renderPrintSpare('SPARE_2', 'ST-2')}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+
+    const metaCard = (
+      <div className="bg-white border border-slate-200 rounded-xl p-3 print-avoid-break h-full">
+        <div className={isPortrait ? 'space-y-2.5' : 'grid grid-cols-12 gap-2.5'}>
+          <div
+            className={
+              isPortrait
+                ? 'pb-2 border-b border-slate-200 flex items-start justify-between gap-3'
+                : 'col-span-5 pr-2.5 border-r border-slate-200'
+            }
+          >
+            <div>
+              <span className="text-[8.5px] font-bold tracking-wider text-slate-400 uppercase block">
+                LAST INSPECTED
+              </span>
+              <div className="text-xs font-bold text-slate-900 mt-0.5 tabular-nums">
+                {formatDisplayDate(selectedUnit.lastInspected)}
+              </div>
+            </div>
+
+            {!isPortrait && <div className="border-t border-slate-200 my-2" />}
+
+            <div>
+              <div className="text-[8.5px] font-bold tracking-wider text-slate-400 uppercase">
+                LAST ODOMETER LOG
+              </div>
+              <div className="mt-0.5 space-y-0.5 text-[9.5px] text-slate-700">
+                <div>
+                  <span className="font-semibold">Date:</span>{' '}
+                  <span className="tabular-nums">
+                    {formatDisplayDate(selectedUnit.odometerDate)}
+                  </span>
+                </div>
+                <div className="font-mono text-[9.5px] text-slate-600 tabular-nums">
+                  Last Insp kms:{' '}
+                  <span className="font-bold text-slate-900">
+                    {selectedUnit.odometerKm.toLocaleString()} km
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className={isPortrait ? 'flex flex-col' : 'col-span-7 flex flex-col'}>
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-[8.5px] font-bold tracking-wider text-slate-500 uppercase">
+                ACTIVE TYRE NOTIFICATIONS
+              </span>
+              <span className="text-[9.5px] font-mono font-bold text-slate-500 tabular-nums">
+                ({notifications.length})
+              </span>
+            </div>
+
+            {notifications.length === 0 ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-2.5 px-2 bg-emerald-50/70 border border-emerald-200 rounded-lg">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-0.5" />
+                <p className="text-[9.5px] font-semibold text-emerald-900">
+                  All Tyres Safe
+                </p>
+                <p className="text-[8.5px] text-emerald-700">
+                  No tread depth or DOT alerts.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {notifications.map((item) => {
+                  const isRed = item.severity === 'red';
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex items-center gap-1.5 px-1.5 py-1 rounded-md border ${
+                        isRed
+                          ? 'bg-red-50 border-red-200'
+                          : 'bg-amber-50 border-amber-200'
+                      }`}
+                    >
+                      <span
+                        className={`px-1 py-0.5 rounded text-[7.5px] font-bold tracking-wide shrink-0 ${
+                          isRed
+                            ? 'bg-red-600 text-white'
+                            : 'bg-amber-500 text-white'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-[9.5px] font-bold text-slate-900 leading-tight">
+                          {item.title}
+                        </div>
+                        <div className="text-[8px] text-slate-600 leading-tight truncate">
+                          {item.reason}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+
+    const flowSection = (
+      <div className="space-y-2">
+        <div className="bg-white border border-slate-200 rounded-2xl px-3.5 py-1.5 flex items-center justify-between print-avoid-break">
           <div>
-            <div className="flex items-center gap-2.5">
-              <span className="px-2.5 py-0.5 rounded-full bg-[#E7F53D] border border-[#cfe022] text-[10px] font-black tracking-wider uppercase text-slate-950 font-display">
+            <div className="text-[10.5px] font-extrabold tracking-wide text-slate-900 uppercase">
+              Tyre Inspection Flow ({activePositions.length} of{' '}
+              {activePositions.length})
+            </div>
+            <div className="mt-0.5 flex items-center gap-1" aria-hidden="true">
+              <span className="h-1 w-4 rounded-full bg-red-500" />
+              <span className="h-1 w-4 rounded-full bg-amber-400" />
+              <span className="h-1 w-4 rounded-full bg-emerald-500" />
+              <span className="h-1 w-4 rounded-full bg-[#b5c60f]" />
+            </div>
+          </div>
+          <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">
+            All Positions
+          </span>
+        </div>
+
+        <div className={isPortrait ? 'grid grid-cols-2 gap-2' : 'space-y-2'}>
+          {activePositions.map((pos) => {
+            const tyre = selectedUnit.tyres[pos];
+            const severity = getTyreSeverity(tyre);
+            const expired = isDotExpired(tyre?.dotYear);
+            const posCode = getRegisterLocationCode(pos, axleConfig);
+            const displayMake = tyre?.make || inferTyreMake(tyre?.punchNumber);
+            const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
+            const displayPsi = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+            const displayDate =
+              tyre?.lastInspectedDate || selectedUnit.lastInspected;
+            const displayMileage = tyre?.mileageKm ?? selectedUnit.odometerKm;
+
+            const rightBarClass =
+              severity === 'red'
+                ? 'bg-red-600'
+                : severity === 'yellow'
+                  ? 'bg-amber-500'
+                  : severity === 'green'
+                    ? 'bg-emerald-600'
+                    : 'bg-slate-300';
+
+            const circleBorderClass =
+              severity === 'red'
+                ? 'border-red-600'
+                : severity === 'yellow'
+                  ? 'border-amber-500'
+                  : severity === 'green'
+                    ? 'border-emerald-600'
+                    : 'border-slate-300';
+
+            const statusPillClass =
+              severity === 'red'
+                ? 'bg-red-50 text-red-700 border border-red-200'
+                : severity === 'yellow'
+                  ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                  : severity === 'green'
+                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                    : 'bg-slate-100 text-slate-600 border border-slate-200';
+
+            const statusText =
+              severity === 'red'
+                ? 'CRITICAL'
+                : severity === 'yellow'
+                  ? 'WARNING'
+                  : severity === 'green'
+                    ? 'SAFE'
+                    : 'EMPTY';
+
+            return (
+              <div
+                key={pos}
+                className="relative flex items-center pl-0.5 print-avoid-break"
+              >
+                {/* Overlapping Bold Status-Ringed Location Circle */}
+                <div
+                  className={`relative z-10 rounded-full bg-white border-[4px] ${circleBorderClass} flex items-center justify-center shrink-0 ${
+                    isPortrait
+                      ? 'w-[44px] h-[44px] -mr-[22px]'
+                      : 'w-[50px] h-[50px] -mr-[25px]'
+                  }`}
+                >
+                  <span
+                    className={`font-extrabold text-slate-950 tracking-tight leading-none font-mono ${
+                      isPortrait ? 'text-[9px]' : 'text-[10px]'
+                    }`}
+                  >
+                    {posCode}
+                  </span>
+                </div>
+
+                {/* Rounded White Card Body + Thick Right-Edge Status Bar */}
+                <div className="flex-1 min-w-0 bg-white rounded-[18px] border border-slate-200 overflow-hidden flex items-stretch">
+                  <div
+                    className={`flex-1 min-w-0 space-y-1 ${
+                      isPortrait
+                        ? 'pl-7 pr-2.5 py-2'
+                        : 'pl-9 pr-3 py-2'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-1.5">
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-extrabold text-slate-950 leading-tight truncate">
+                          {displayMake}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5">
+                          <span className="text-[9px] font-extrabold text-slate-900">
+                            {displaySize}
+                          </span>
+                          <span
+                            className={`px-1 py-px rounded text-[7px] font-bold tracking-wider uppercase ${statusPillClass}`}
+                          >
+                            {statusText}
+                          </span>
+                          {expired && (
+                            <span className="px-1 py-px bg-red-600 text-white rounded text-[7px] font-bold tracking-wider uppercase">
+                              EXP
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="text-[8.5px] font-mono text-slate-700 text-right shrink-0">
+                        <div className="font-bold text-slate-900 leading-tight">
+                          {tyre?.punchNumber || 'No Punch #'}
+                        </div>
+                        <div className="text-slate-400 leading-tight">
+                          DOT {tyre?.dotYear ?? '—'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1">
+                      <div>
+                        <div className="text-[6.5px] font-bold text-slate-400 uppercase tracking-wider">
+                          Depth
+                        </div>
+                        <div
+                          className={`text-[9.5px] font-mono font-bold tabular-nums ${
+                            severity === 'red'
+                              ? 'text-red-600'
+                              : severity === 'yellow'
+                                ? 'text-amber-600'
+                                : 'text-slate-900'
+                          }`}
+                        >
+                          {formatDepth(tyre?.depthMm)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[6.5px] font-bold text-slate-400 uppercase tracking-wider">
+                          PSI
+                        </div>
+                        <div className="text-[9.5px] font-mono font-bold text-slate-900 tabular-nums">
+                          {displayPsi !== null && displayPsi !== undefined
+                            ? displayPsi
+                            : '—'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[6.5px] font-bold text-slate-400 uppercase tracking-wider">
+                          Inspected
+                        </div>
+                        <div className="text-[8.5px] font-semibold text-slate-800 tabular-nums whitespace-nowrap">
+                          {formatTableDate(displayDate)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[6.5px] font-bold text-slate-400 uppercase tracking-wider">
+                          Mileage
+                        </div>
+                        <div className="text-[8.5px] font-mono font-semibold text-slate-800 tabular-nums">
+                          {displayMileage.toLocaleString()}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="pt-0.5 border-t border-slate-100 text-[8.5px] truncate">
+                      <span className="text-[7px] font-bold text-slate-400 uppercase mr-1">
+                        Issues:
+                      </span>
+                      <span className="font-medium text-slate-700">
+                        {tyre?.remark
+                          ? `${tyre.condition} · ${tyre.remark}`
+                          : tyre?.condition || 'No Damage Noticed'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    aria-hidden="true"
+                    className={`${isPortrait ? 'w-2.5' : 'w-3'} shrink-0 ${rightBarClass}`}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+
+    return (
+      <div
+        className={`hidden print:block bg-[#F6F8EB] text-slate-900 rounded-2xl ${
+          isPortrait ? 'p-3' : 'p-3.5'
+        }`}
+      >
+        {pageStyle}
+        {/* Top Unit Header Banner matching App Design */}
+        <div className="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 mb-2.5 flex items-center justify-between gap-3 print-avoid-break">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2 py-0.5 rounded-full bg-[#E7F53D] border border-[#cfe022] text-[9px] font-black tracking-wider uppercase text-slate-950 font-display shrink-0">
                 TYRE REGISTER
               </span>
-              <h1 className="text-xl font-extrabold tracking-tight text-slate-900 font-mono">
+              <h1 className="text-lg font-extrabold tracking-tight text-slate-900 font-mono">
                 {selectedUnit.unitNumber}
               </h1>
-              <span className="text-[11px] font-semibold text-slate-500">
+              <span className="text-[10px] font-semibold text-slate-500">
                 {axleConfig.profileLabel}
               </span>
             </div>
-            <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wide mt-0.5">
+            <p className="text-[10px] font-semibold text-slate-600 uppercase tracking-wide mt-0.5">
               {selectedUnit.description}
             </p>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[11px] font-semibold">
-              <span className="w-4 h-4 rounded-full bg-red-600 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-red-50 border border-red-200 text-red-600 text-[10px] font-semibold">
+              <span className="w-4 h-4 rounded-full bg-red-600 text-white text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
                 {redCount}
               </span>
-              <span>Red Alerts</span>
+              <span>Red</span>
             </div>
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[11px] font-semibold">
-              <span className="w-4 h-4 rounded-full bg-amber-500 text-white text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+            <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-semibold">
+              <span className="w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] font-bold inline-flex items-center justify-center tabular-nums">
                 {yellowCount}
               </span>
-              <span>Yellow Alerts</span>
+              <span>Yellow</span>
             </div>
-            <span className="text-[10px] font-medium text-slate-400 pl-2">
-              Printed {new Date().toLocaleDateString('en-GB')}
+            <span className="text-[9px] font-medium text-slate-400 pl-1.5 whitespace-nowrap">
+              {isPortrait ? 'Portrait' : 'Landscape'} ·{' '}
+              {new Date().toLocaleDateString('en-GB')}
             </span>
           </div>
         </div>
 
-        {/* Original Two-Column App Design View */}
-        <div className="grid grid-cols-12 gap-4 items-start">
-          {/* LEFT COLUMN: Axle Schematic + Metadata & Notifications */}
-          <div className="col-span-5 space-y-3">
-            {/* Interactive-Style Axle Schematic Card */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 print-avoid-break">
-              <div className="flex flex-col items-center space-y-4">
-                {axleConfig.hasFrontAxle && (
-                  <div className="w-full flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-slate-900 text-[#E7F53D] text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-2">
-                      1
-                    </span>
-                    <div className="flex-1 flex items-center justify-between gap-1">
-                      {renderPrintTyre('F_LH', 'L1')}
-                      <div className="flex-1 flex flex-col items-center justify-center -mt-3">
-                        <span className="text-[10px] font-extrabold tracking-wider text-slate-500 uppercase mb-1">
-                          AXLE 1 · FR
-                        </span>
-                        <div className="h-[4px] w-full bg-slate-500 rounded-full" />
-                      </div>
-                      {renderPrintTyre('F_RH', 'R1')}
-                    </div>
-                  </div>
-                )}
-
-                {rearAxles.map((axle) => (
-                  <div
-                    key={axle.key}
-                    className="w-full flex items-center gap-2"
-                  >
-                    <span className="w-5 h-5 rounded-full bg-slate-900 text-[#E7F53D] text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-2">
-                      {axle.serialNum}
-                    </span>
-                    <div className="flex-1 flex items-center justify-between gap-1">
-                      <div className="flex items-center gap-1.5">
-                        {renderPrintTyre(axle.lhOut, 'L1')}
-                        {axleConfig.rearAxleType === 'dual' &&
-                          renderPrintTyre(axle.lhIn, 'L2')}
-                      </div>
-                      <div className="flex-1 flex items-center pt-2">
-                        <div className="h-[4px] flex-1 bg-slate-500" />
-                        <div className="w-8 h-8 rounded-full bg-slate-500 flex items-center justify-center font-extrabold text-xs text-white shrink-0">
-                          {axle.serialNum}
-                        </div>
-                        <div className="h-[4px] flex-1 bg-slate-500" />
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        {axleConfig.rearAxleType === 'dual' &&
-                          renderPrintTyre(axle.rhIn, 'R2')}
-                        {renderPrintTyre(axle.rhOut, 'R1')}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-
-                {axleConfig.spareCount > 0 && (
-                  <div className="w-full pt-1">
-                    <div className="text-center text-[9px] font-bold tracking-wider text-slate-500 uppercase mb-2">
-                      SPARE TYRES
-                    </div>
-                    <div className="flex items-center justify-center gap-7">
-                      {renderPrintSpare('SPARE_1', 'ST-1')}
-                      {axleConfig.spareCount >= 2 &&
-                        renderPrintSpare('SPARE_2', 'ST-2')}
-                    </div>
-                  </div>
-                )}
-              </div>
+        {isPortrait ? (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-12 gap-2.5 items-stretch">
+              <div className="col-span-6">{schematicCard}</div>
+              <div className="col-span-6">{metaCard}</div>
             </div>
-
-            {/* Metadata & Active Tyre Notifications Card */}
-            <div className="bg-white border border-slate-200 rounded-xl p-3.5 print-avoid-break">
-              <div className="grid grid-cols-12 gap-3">
-                <div className="col-span-5 pr-3 border-r border-slate-200">
-                  <span className="text-[9px] font-bold tracking-wider text-slate-400 uppercase block">
-                    LAST INSPECTED
-                  </span>
-                  <div className="text-xs font-bold text-slate-900 mt-0.5 tabular-nums">
-                    {formatDisplayDate(selectedUnit.lastInspected)}
-                  </div>
-
-                  <div className="border-t border-slate-200 my-2.5" />
-
-                  <div className="text-[9px] font-bold tracking-wider text-slate-400 uppercase">
-                    LAST ODOMETER LOG
-                  </div>
-                  <div className="mt-1 space-y-0.5 text-[10px] text-slate-700">
-                    <div>
-                      <span className="font-semibold">Date:</span>{' '}
-                      <span className="tabular-nums">
-                        {formatDisplayDate(selectedUnit.odometerDate)}
-                      </span>
-                    </div>
-                    <div className="font-mono text-[10px] text-slate-600 tabular-nums">
-                      Last Insp kms:{' '}
-                      <span className="font-bold text-slate-900">
-                        {selectedUnit.odometerKm.toLocaleString()} km
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="col-span-7 flex flex-col">
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[9px] font-bold tracking-wider text-slate-500 uppercase">
-                      ACTIVE TYRE NOTIFICATIONS
-                    </span>
-                    <span className="text-[10px] font-mono font-bold text-slate-500 tabular-nums">
-                      ({notifications.length})
-                    </span>
-                  </div>
-
-                  {notifications.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-center py-3 px-2 bg-emerald-50/70 border border-emerald-200 rounded-lg">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 mb-0.5" />
-                      <p className="text-[10px] font-semibold text-emerald-900">
-                        All Tyres Safe
-                      </p>
-                      <p className="text-[9px] text-emerald-700">
-                        No tread depth or DOT alerts.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {notifications.map((item) => {
-                        const isRed = item.severity === 'red';
-                        return (
-                          <div
-                            key={item.id}
-                            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-lg border ${
-                              isRed
-                                ? 'bg-red-50 border-red-200'
-                                : 'bg-amber-50 border-amber-200'
-                            }`}
-                          >
-                            <span
-                              className={`px-1.5 py-0.5 rounded text-[8px] font-bold tracking-wide shrink-0 ${
-                                isRed
-                                  ? 'bg-red-600 text-white'
-                                  : 'bg-amber-500 text-white'
-                              }`}
-                            >
-                              {item.badge}
-                            </span>
-                            <div className="min-w-0">
-                              <div className="text-[10px] font-bold text-slate-900 leading-tight">
-                                {item.title}
-                              </div>
-                              <div className="text-[8.5px] text-slate-600 leading-tight">
-                                {item.reason}
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
             {selectedUnit.remark && (
-              <div className="bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-[10px] text-slate-600 print-avoid-break">
+              <div className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[9.5px] text-slate-600 print-avoid-break">
                 <span className="font-bold text-slate-800 uppercase mr-1.5">
                   Unit Remark:
                 </span>
                 {selectedUnit.remark}
               </div>
             )}
+            {flowSection}
           </div>
-
-          {/* RIGHT COLUMN: Tyre Inspection Flow Cards (Exact App Design) */}
-          <div className="col-span-7 space-y-2.5">
-            <div className="bg-white border border-slate-200 rounded-2xl px-4 py-2 flex items-center justify-between print-avoid-break">
-              <div>
-                <div className="text-[11px] font-extrabold tracking-wide text-slate-900 uppercase">
-                  Tyre Inspection Flow ({activePositions.length} of{' '}
-                  {activePositions.length})
+        ) : (
+          <div className="grid grid-cols-12 gap-3.5 items-start">
+            <div className="col-span-5 space-y-2.5">
+              {schematicCard}
+              {metaCard}
+              {selectedUnit.remark && (
+                <div className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[9.5px] text-slate-600 print-avoid-break">
+                  <span className="font-bold text-slate-800 uppercase mr-1.5">
+                    Unit Remark:
+                  </span>
+                  {selectedUnit.remark}
                 </div>
-                <div className="mt-1 flex items-center gap-1" aria-hidden="true">
-                  <span className="h-1 w-4 rounded-full bg-red-500" />
-                  <span className="h-1 w-4 rounded-full bg-amber-400" />
-                  <span className="h-1 w-4 rounded-full bg-emerald-500" />
-                  <span className="h-1 w-4 rounded-full bg-[#b5c60f]" />
-                </div>
-              </div>
-              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                All Positions
-              </span>
+              )}
             </div>
-
-            <div className="space-y-2.5">
-              {activePositions.map((pos) => {
-                const tyre = selectedUnit.tyres[pos];
-                const severity = getTyreSeverity(tyre);
-                const expired = isDotExpired(tyre?.dotYear);
-                const posCode = getRegisterLocationCode(pos, axleConfig);
-                const displayMake =
-                  tyre?.make || inferTyreMake(tyre?.punchNumber);
-                const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
-                const displayPsi = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
-                const displayDate =
-                  tyre?.lastInspectedDate || selectedUnit.lastInspected;
-                const displayMileage =
-                  tyre?.mileageKm ?? selectedUnit.odometerKm;
-
-                const rightBarClass =
-                  severity === 'red'
-                    ? 'bg-red-600'
-                    : severity === 'yellow'
-                      ? 'bg-amber-500'
-                      : severity === 'green'
-                        ? 'bg-emerald-600'
-                        : 'bg-slate-300';
-
-                const circleBorderClass =
-                  severity === 'red'
-                    ? 'border-red-600'
-                    : severity === 'yellow'
-                      ? 'border-amber-500'
-                      : severity === 'green'
-                        ? 'border-emerald-600'
-                        : 'border-slate-300';
-
-                const statusPillClass =
-                  severity === 'red'
-                    ? 'bg-red-50 text-red-700 border border-red-200'
-                    : severity === 'yellow'
-                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                      : severity === 'green'
-                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                        : 'bg-slate-100 text-slate-600 border border-slate-200';
-
-                const statusText =
-                  severity === 'red'
-                    ? 'CRITICAL'
-                    : severity === 'yellow'
-                      ? 'WARNING'
-                      : severity === 'green'
-                        ? 'SAFE'
-                        : 'EMPTY';
-
-                return (
-                  <div
-                    key={pos}
-                    className="relative flex items-center pl-0.5 print-avoid-break"
-                  >
-                    {/* Overlapping Bold Status-Ringed Location Circle */}
-                    <div
-                      className={`relative z-10 w-[56px] h-[56px] -mr-[28px] rounded-full bg-white border-[5px] ${circleBorderClass} flex items-center justify-center shrink-0`}
-                    >
-                      <span
-                        className={`font-extrabold text-slate-950 tracking-tight leading-none font-mono ${
-                          posCode.length >= 4 ? 'text-[11px]' : 'text-xs'
-                        }`}
-                      >
-                        {posCode}
-                      </span>
-                    </div>
-
-                    {/* Rounded White Card Body + Thick Right-Edge Status Bar */}
-                    <div className="flex-1 min-w-0 bg-white rounded-[22px] border border-slate-200 overflow-hidden flex items-stretch">
-                      <div className="flex-1 min-w-0 pl-10 pr-4 py-2.5 space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="text-xs font-extrabold text-slate-950 leading-tight">
-                              {displayMake}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                              <span className="text-[10px] font-extrabold text-slate-900">
-                                {displaySize}
-                              </span>
-                              <span
-                                className={`px-1.5 py-px rounded text-[8px] font-bold tracking-wider uppercase ${statusPillClass}`}
-                              >
-                                {statusText}
-                              </span>
-                              {expired && (
-                                <span className="px-1.5 py-px bg-red-600 text-white rounded text-[8px] font-bold tracking-wider uppercase">
-                                  EXPIRED
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          <div className="text-[10px] font-mono text-slate-700 text-right shrink-0">
-                            <span className="font-bold text-slate-900">
-                              {tyre?.punchNumber || 'No Punch #'}
-                            </span>
-                            <span className="text-slate-400 ml-1">
-                              (DOT {tyre?.dotYear ?? '—'})
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="grid grid-cols-4 gap-2">
-                          <div>
-                            <div className="text-[7.5px] font-bold text-slate-400 uppercase tracking-wider">
-                              Tread Depth
-                            </div>
-                            <div
-                              className={`text-[11px] font-mono font-bold tabular-nums ${
-                                severity === 'red'
-                                  ? 'text-red-600'
-                                  : severity === 'yellow'
-                                    ? 'text-amber-600'
-                                    : 'text-slate-900'
-                              }`}
-                            >
-                              {formatDepth(tyre?.depthMm)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[7.5px] font-bold text-slate-400 uppercase tracking-wider">
-                              Pressure
-                            </div>
-                            <div className="text-[11px] font-mono font-bold text-slate-900 tabular-nums">
-                              {displayPsi !== null && displayPsi !== undefined
-                                ? `${displayPsi} psi`
-                                : '—'}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[7.5px] font-bold text-slate-400 uppercase tracking-wider">
-                              Last Inspected
-                            </div>
-                            <div className="text-[10px] font-semibold text-slate-800 tabular-nums">
-                              {formatDisplayDate(displayDate)}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-[7.5px] font-bold text-slate-400 uppercase tracking-wider">
-                              Total Mileage
-                            </div>
-                            <div className="text-[10px] font-mono font-semibold text-slate-800 tabular-nums">
-                              {displayMileage.toLocaleString()} km
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="pt-1 border-t border-slate-100 text-[9.5px]">
-                          <span className="text-[8px] font-bold text-slate-400 uppercase mr-1.5">
-                            Issues:
-                          </span>
-                          <span className="font-medium text-slate-700">
-                            {tyre?.remark
-                              ? `${tyre.condition} · ${tyre.remark}`
-                              : tyre?.condition || 'No Damage Noticed'}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div
-                        aria-hidden="true"
-                        className={`w-3.5 shrink-0 ${rightBarClass}`}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <div className="col-span-7">{flowSection}</div>
           </div>
-        </div>
+        )}
       </div>
     );
   }
 
-  // Register Print View (17-Column Vertical Layout)
+  // Register Print View (Original App Table Design — Landscape / Portrait)
+  const isPortrait = orientation === 'portrait';
+  const fleetRedTotal = units.reduce(
+    (sum, u) => sum + getUnitAlertSummary(u).redCount,
+    0
+  );
+  const fleetYellowTotal = units.reduce(
+    (sum, u) => sum + getUnitAlertSummary(u).yellowCount,
+    0
+  );
+  const cellPad = isPortrait ? 'px-0.5 py-0.5' : 'px-1.5 py-1';
+  const headPad = isPortrait ? 'px-0.5 py-1' : 'px-1.5 py-1.5';
+
   return (
-    <div className="hidden print:block p-2 text-slate-900 bg-white">
-      <div className="flex items-center justify-between mb-2">
-        <h1 className="text-base font-bold">
-          MASTER FLEET TYRE REGISTER ({units.length} UNITS)
-        </h1>
-        <span className="text-xs">
-          Printed: {new Date().toLocaleDateString('en-GB')}
-        </span>
+    <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+      {pageStyle}
+
+      {/* Top Brand Capsule Header matching live app */}
+      <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+            TYRE REGISTER
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-[11px] font-extrabold text-slate-900 leading-tight uppercase tracking-wide">
+              Master Fleet Tyre Register ({units.length} Units)
+            </h1>
+            <div className="text-[8.5px] text-slate-500 font-medium leading-tight">
+              Depth format: Outer | Inner (mm) ·{' '}
+              {isPortrait ? 'Portrait View' : 'Landscape View'}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[9px] font-bold text-red-700">
+            <span className="inline-flex items-center justify-center min-w-[14px] h-[14px] rounded-full bg-red-600 text-white text-[8px] px-0.5 tabular-nums">
+              {fleetRedTotal}
+            </span>
+            <span>Red Alerts</span>
+          </div>
+          <div className="flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-800">
+            <span className="inline-flex items-center justify-center min-w-[14px] h-[14px] rounded-full bg-amber-500 text-white text-[8px] px-0.5 tabular-nums">
+              {fleetYellowTotal}
+            </span>
+            <span>Yellow Alerts</span>
+          </div>
+          <span className="text-[8.5px] font-medium text-slate-500 pl-1">
+            Printed {new Date().toLocaleDateString('en-GB')}
+          </span>
+        </div>
       </div>
-      <table className="w-full border-collapse text-[8px]">
-        <thead>
-          <tr className="bg-[#E7F53D]">
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Unit Number
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Description
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Location
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Punch Number
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Serial Number
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Tyre Size
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Make
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Pattern
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              DOT
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Mounting Date
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Mounting KMS
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Depth
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Air Pressure
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Last Inspection
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Reading
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Status
-            </th>
-            <th className="border border-slate-600 px-1 py-1 text-center">
-              Condition / Remark
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+
+      {/* Rounded White Table Container matching live app */}
+      <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+        <table
+          className={`w-full border-collapse text-slate-800 ${
+            isPortrait ? 'text-[5.8px]' : 'text-[7.5px]'
+          }`}
+        >
+          <thead className="[display:table-header-group]">
+            <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Unit Number
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide`}
+              >
+                Description
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Location
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Punch Number
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Serial Number
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Tyre Size
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Make
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Pattern
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                DOT
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Mounting Date
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Mounting KMS
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Depth
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Air Pressure
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Last Inspection
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Reading
+              </th>
+              <th
+                className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+              >
+                Status
+              </th>
+              <th
+                className={`${headPad} text-center font-extrabold tracking-wide`}
+              >
+                Condition / Remark
+              </th>
+            </tr>
+          </thead>
+
           {units.map((u) => {
             const activePositions = getActivePositions(u.axleConfig);
             const defaultSpec = getDefaultTyreSpec(u.category);
+            const summary = getUnitAlertSummary(u);
+
             return (
-              <React.Fragment key={u.id}>
+              <tbody key={u.id} className="print-avoid-break">
                 {activePositions.map((pos, idx) => {
+                  const isFirst = idx === 0;
+                  const isLast = idx === activePositions.length - 1;
                   const tyre = u.tyres[pos];
                   const sev = getTyreSeverity(tyre);
                   const expired = isDotExpired(tyre?.dotYear);
@@ -778,83 +924,182 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                     );
                   const airPressure =
                     tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+                  const rowBottomBorder = isLast
+                    ? 'border-b-2 border-b-slate-400/80'
+                    : 'border-b border-b-slate-200';
 
                   return (
-                    <tr key={`${u.id}-${pos}`}>
-                      {idx === 0 && (
+                    <tr key={`${u.id}-${pos}`} className="bg-white">
+                      {isFirst && (
                         <>
                           <td
                             rowSpan={activePositions.length}
-                            className="border border-slate-500 px-1 py-0.5 font-bold font-mono text-center align-middle"
+                            className={`border-r border-slate-300 border-b-2 border-b-slate-400/80 ${cellPad} text-center align-middle bg-white whitespace-nowrap`}
                           >
-                            {u.unitNumber}
+                            <div
+                              className={`font-mono font-extrabold text-slate-950 bg-[#E7F53D]/65 rounded-md inline-block ${
+                                isPortrait
+                                  ? 'text-[5.8px] px-1 py-0.5'
+                                  : 'text-[8px] px-1.5 py-0.5'
+                              }`}
+                            >
+                              {u.unitNumber}
+                            </div>
+                            <div
+                              className={`mt-1 font-bold leading-tight ${
+                                isPortrait ? 'text-[5px]' : 'text-[6.5px]'
+                              }`}
+                            >
+                              {summary.redCount > 0 ? (
+                                <span className="text-red-600">
+                                  {summary.redCount} Critical
+                                </span>
+                              ) : summary.yellowCount > 0 ? (
+                                <span className="text-amber-600">
+                                  {summary.yellowCount} Warn
+                                </span>
+                              ) : (
+                                <span className="text-emerald-700">
+                                  Nominal
+                                </span>
+                              )}
+                            </div>
                           </td>
                           <td
                             rowSpan={activePositions.length}
-                            className="border border-slate-500 px-1 py-0.5 font-semibold text-center align-middle"
+                            className={`border-r border-slate-300 border-b-2 border-b-slate-400/80 ${cellPad} text-center align-middle bg-white ${
+                              isPortrait ? 'max-w-[78px]' : 'max-w-[140px]'
+                            }`}
                           >
-                            {u.description}
+                            <div
+                              className={`font-bold text-slate-900 leading-snug ${
+                                isPortrait ? 'text-[5.8px]' : 'text-[7.5px]'
+                              }`}
+                            >
+                              {u.description}
+                            </div>
+                            <div
+                              className={`text-slate-400 mt-0.5 tabular-nums ${
+                                isPortrait ? 'text-[5px]' : 'text-[6.5px]'
+                              }`}
+                            >
+                              {u.category} · {u.odometerKm.toLocaleString()} km
+                            </div>
+                            {u.remark && (
+                              <div
+                                className={`mt-0.5 text-slate-500 italic leading-tight ${
+                                  isPortrait ? 'text-[4.8px]' : 'text-[6.2px]'
+                                }`}
+                              >
+                                {u.remark}
+                              </div>
+                            )}
                           </td>
                         </>
                       )}
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono font-semibold">
+
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono font-bold text-slate-900 whitespace-nowrap`}
+                      >
                         {getRegisterLocationCode(pos, u.axleConfig)}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
+                      >
                         {tyre?.punchNumber || '—'}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono text-slate-600 whitespace-nowrap`}
+                      >
                         {tyre?.serialNumber || 'NIL'}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
+                      >
                         {tyre?.tyreSize || defaultSpec.tyreSize}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}
+                      >
                         {tyre?.make || inferTyreMake(tyre?.punchNumber)}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
+                      >
                         {tyre?.pattern ||
                           inferTyrePattern(tyre?.punchNumber, u.category)}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
-                        {tyre?.dotYear ?? '—'}
-                        {expired ? ' (EXP)' : ''}
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
+                      >
+                        <span className={expired ? 'text-red-700 font-bold' : ''}>
+                          {tyre?.dotYear ?? '—'}
+                        </span>
+                        {expired && (
+                          <span
+                            className={`ml-0.5 inline-block rounded bg-red-600 text-white font-bold leading-none ${
+                              isPortrait
+                                ? 'text-[4.2px] px-0.5 py-px'
+                                : 'text-[5.5px] px-1 py-0.5'
+                            }`}
+                          >
+                            EXP
+                          </span>
+                        )}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center whitespace-nowrap text-slate-700`}
+                      >
                         {formatTableDate(mountedDate)}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono tabular-nums whitespace-nowrap`}
+                      >
                         {mountingKm !== null && mountingKm !== undefined
                           ? mountingKm.toLocaleString()
                           : '—'}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono font-bold whitespace-nowrap ${
+                          sev === 'red'
+                            ? 'text-red-700'
+                            : sev === 'yellow'
+                              ? 'text-amber-700'
+                              : 'text-slate-900'
+                        }`}
+                      >
                         {formatDualDepth(tyre)}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono tabular-nums whitespace-nowrap`}
+                      >
                         {airPressure !== null && airPressure !== undefined
                           ? airPressure
                           : '—'}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center whitespace-nowrap text-slate-700`}
+                      >
                         {formatTableDate(
                           tyre?.lastInspectedDate || u.lastInspected
                         )}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                      <td
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono tabular-nums whitespace-nowrap`}
+                      >
                         {readingKm !== null && readingKm !== undefined
                           ? readingKm.toLocaleString()
                           : '—'}
                       </td>
                       <td
-                        className={`border border-slate-400 px-1 py-0.5 text-center font-bold ${
+                        className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center whitespace-nowrap ${
                           sev === 'red'
-                            ? 'bg-red-100 text-red-800'
+                            ? 'bg-red-100/90 text-red-700 font-bold'
                             : sev === 'yellow'
-                              ? 'bg-amber-100 text-amber-800'
+                              ? 'bg-amber-100/90 text-amber-800 font-bold'
                               : sev === 'green'
-                                ? 'bg-emerald-50 text-emerald-800'
-                                : ''
+                                ? 'bg-emerald-100/75 text-emerald-800 font-semibold'
+                                : 'bg-slate-50 text-slate-400 font-medium'
                         }`}
                       >
                         {sev === 'red'
@@ -865,7 +1110,9 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                               ? 'Safe'
                               : '—'}
                       </td>
-                      <td className="border border-slate-400 px-1 py-0.5 text-center">
+                      <td
+                        className={`${rowBottomBorder} ${cellPad} text-center text-slate-600`}
+                      >
                         {tyre?.remark ||
                           (tyre?.condition && tyre.condition !== 'Good'
                             ? tyre.condition
@@ -874,11 +1121,12 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                     </tr>
                   );
                 })}
-              </React.Fragment>
+              </tbody>
             );
           })}
-        </tbody>
-      </table>
+        </table>
+      </div>
     </div>
   );
 };
+

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { AddUnitModal } from './components/AddUnitModal';
 import { HeaderBanner } from './components/HeaderBanner';
+import { PrintOrientation } from './components/PrintMenuButton';
 import { PrintViews } from './components/PrintViews';
 import { TyreInspectModal } from './components/TyreInspectModal';
 import { TyreInspectionDashboard } from './components/TyreInspectionDashboard';
@@ -47,6 +48,8 @@ export default function App() {
     useState<TyrePositionKey | null>(null);
   const [showAddUnit, setShowAddUnit] = useState(false);
   const [printMode, setPrintMode] = useState<'matrix' | 'unit'>('matrix');
+  const [printOrientation, setPrintOrientation] =
+    useState<PrintOrientation>('landscape');
 
   useEffect(() => {
     try {
@@ -131,14 +134,21 @@ export default function App() {
     setAlertFilter('all');
   };
 
-  const triggerPrint = (mode: 'matrix' | 'unit', unitId?: string) => {
+  const triggerPrint = (
+    mode: 'matrix' | 'unit',
+    orientation?: PrintOrientation,
+    unitId?: string
+  ) => {
     if (unitId) {
       setSelectedUnitId(unitId);
+    }
+    if (orientation) {
+      setPrintOrientation(orientation);
     }
     setPrintMode(mode);
     setTimeout(() => {
       window.print();
-    }, 60);
+    }, 80);
   };
 
   const isMatrixAllActive = viewMode === 'matrix' && alertFilter === 'all';
@@ -250,8 +260,12 @@ export default function App() {
               onUpdateTyre={handleUpdateTyre}
               onUpdateUnitRemark={handleUpdateUnitRemark}
               onOpenAddUnit={() => setShowAddUnit(true)}
-              onPrintMatrix={() => triggerPrint('matrix')}
-              onPrintSingleUnit={(unitId) => triggerPrint('unit', unitId)}
+              onPrintMatrix={(orientation) =>
+                triggerPrint('matrix', orientation)
+              }
+              onPrintSingleUnit={(unitId) =>
+                triggerPrint('unit', printOrientation, unitId)
+              }
             />
           ) : (
             <TyreInspectionDashboard
@@ -261,14 +275,19 @@ export default function App() {
               onInspectTyre={(pos) => setInspectingPosition(pos)}
               onUpdateTyre={handleUpdateTyre}
               onUpdateInspectionMeta={handleUpdateInspectionMeta}
-              onPrintUnit={() => triggerPrint('unit')}
+              onPrintUnit={(orientation) => triggerPrint('unit', orientation)}
             />
           )}
         </main>
       </div>
 
       {/* Print-Only Layout */}
-      <PrintViews mode={printMode} units={units} selectedUnit={selectedUnit} />
+      <PrintViews
+        mode={printMode}
+        orientation={printOrientation}
+        units={units}
+        selectedUnit={selectedUnit}
+      />
 
       {/* Inspection Form Modal */}
       {inspectingPosition && (

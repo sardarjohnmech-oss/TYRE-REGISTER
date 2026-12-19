@@ -57,17 +57,26 @@
 
 .tyre-track {
   container-type: inline-size;
+  --wheel-size: 64px;
+  --wheel-pad: 6px;
+}
+
+@media (min-width: 640px) {
+  .tyre-track {
+    --wheel-size: 76px;
+    --wheel-pad: 6px;
+  }
 }
 
 @keyframes tyre-shuttle {
   0% {
-    transform: translateX(max(0px, calc(100cqw - 100%)));
+    transform: translateX(calc(100cqw - var(--wheel-size) - var(--wheel-pad)));
   }
   50% {
-    transform: translateX(0px);
+    transform: translateX(var(--wheel-pad));
   }
   100% {
-    transform: translateX(max(0px, calc(100cqw - 100%)));
+    transform: translateX(calc(100cqw - var(--wheel-size) - var(--wheel-pad)));
   }
 }
 
@@ -76,10 +85,22 @@
     transform: rotate(0deg);
   }
   50% {
-    transform: rotate(-720deg);
+    transform: rotate(-1440deg);
   }
   100% {
     transform: rotate(0deg);
+  }
+}
+
+@keyframes tyre-text-wipe {
+  0% {
+    clip-path: inset(0 calc(var(--wheel-size) / 2 + var(--wheel-pad)) 0 0);
+  }
+  50% {
+    clip-path: inset(0 calc(100cqw - var(--wheel-size) / 2 - var(--wheel-pad)) 0 0);
+  }
+  100% {
+    clip-path: inset(0 calc(var(--wheel-size) / 2 + var(--wheel-pad)) 0 0);
   }
 }
 
@@ -107,13 +128,18 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .tyre-mover {
-    animation: tyre-shuttle 6s ease-in-out infinite;
+    animation: tyre-shuttle 14s ease-in-out infinite;
     will-change: transform;
   }
 
   .tyre-spinner {
-    animation: tyre-spin 6s ease-in-out infinite;
+    animation: tyre-spin 14s ease-in-out infinite;
     will-change: transform;
+  }
+
+  .tyre-text-wipe {
+    animation: tyre-text-wipe 14s ease-in-out infinite;
+    will-change: clip-path;
   }
 
   .tyre-blink-red {
@@ -129,7 +155,6 @@
 
 @media print {
   @page {
-    size: landscape;
     margin: 8mm;
   }
 
