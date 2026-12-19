@@ -311,15 +311,20 @@ export function getUnitNotifications(unit: FleetUnit): TyreNotification[] {
     const depth = tyre.depthMm;
     const dotExpired = isDotExpired(tyre.dotYear);
 
+    const code = getRegisterLocationCode(pos, unit.axleConfig);
+    const axleNum = getSerialAxleNumber(pos, unit.axleConfig);
+    const axleGroup = axleNum !== null ? `AXLE ${axleNum}` : meta.matrixGroup;
+    const posLabel = getPositionDisplayLabel(pos, unit.axleConfig);
+
     if (depth !== null && depth <= 3.0) {
       notifications.push({
         id: `${pos}-depth-red`,
         position: pos,
         severity: 'red',
         badge: 'RED',
-        shortCode: meta.shortAlertCode,
-        title: `${meta.shortAlertCode}: ${formatDepth(depth)} Depth`,
-        reason: `Critical Tread Depth (≤ 3.0mm) · ${meta.matrixGroup} ${meta.matrixCol}`,
+        shortCode: code,
+        title: `${code}: ${formatDepth(depth)} Depth`,
+        reason: `Critical Tread Depth (≤ 3.0mm) · ${axleGroup} ${meta.matrixCol}`,
       });
     }
 
@@ -329,9 +334,9 @@ export function getUnitNotifications(unit: FleetUnit): TyreNotification[] {
         position: pos,
         severity: 'red',
         badge: 'RED',
-        shortCode: meta.shortAlertCode,
-        title: `${meta.shortAlertCode}-EXPIRED`,
-        reason: `DOT ${tyre.dotYear} Expired (${meta.fullLabel})`,
+        shortCode: code,
+        title: `${code}-EXPIRED`,
+        reason: `DOT ${tyre.dotYear} Expired (${posLabel})`,
       });
     }
 
@@ -341,9 +346,9 @@ export function getUnitNotifications(unit: FleetUnit): TyreNotification[] {
         position: pos,
         severity: 'yellow',
         badge: 'WARN',
-        shortCode: meta.shortAlertCode,
-        title: `${meta.shortAlertCode}: ${formatDepth(depth)} Depth`,
-        reason: `Tread Depth Warning (3.1–4.0mm) · ${meta.matrixGroup} ${meta.matrixCol}`,
+        shortCode: code,
+        title: `${code}: ${formatDepth(depth)} Depth`,
+        reason: `Tread Depth Warning (3.1–4.0mm) · ${axleGroup} ${meta.matrixCol}`,
       });
     }
   }
@@ -368,47 +373,56 @@ export function getUnitAlertSummary(unit: FleetUnit): {
   return { redCount, yellowCount, overallStatus };
 }
 
+export function getSerialAxleNumber(
+  pos: TyrePositionKey,
+  axleConfig?: AxleConfig
+): number | null {
+  const hasFront = axleConfig ? axleConfig.hasFrontAxle : true;
+  if (pos === 'F_LH' || pos === 'F_RH') return 1;
+  if (pos.startsWith('R1_')) return hasFront ? 2 : 1;
+  if (pos.startsWith('R2_')) return hasFront ? 3 : 2;
+  if (pos.startsWith('R3_')) return hasFront ? 4 : 3;
+  return null;
+}
+
 export function getRegisterLocationCode(
   pos: TyrePositionKey,
   axleConfig?: AxleConfig
 ): string {
+  if (pos === 'SPARE_1') return 'SP1';
+  if (pos === 'SPARE_2') return 'SP2';
+
+  const axleNum = getSerialAxleNumber(pos, axleConfig) ?? 1;
+  if (pos === 'F_LH') return `${axleNum}-L1`;
+  if (pos === 'F_RH') return `${axleNum}-R1`;
+  if (pos.endsWith('_LH_OUT')) return `${axleNum}-L1`;
+  if (pos.endsWith('_LH_IN')) return `${axleNum}-L2`;
+  if (pos.endsWith('_RH_IN')) return `${axleNum}-R2`;
+  if (pos.endsWith('_RH_OUT')) return `${axleNum}-R1`;
+  return POSITION_METADATA[pos].shortAlertCode;
+}
+
+export function getPositionDisplayLabel(
+  pos: TyrePositionKey,
+  axleConfig?: AxleConfig
+): string {
+  const code = getRegisterLocationCode(pos, axleConfig);
+  if (pos === 'SPARE_1') return `Spare Tyre 1 (${code})`;
+  if (pos === 'SPARE_2') return `Spare Tyre 2 (${code})`;
+
+  const axleNum = getSerialAxleNumber(pos, axleConfig) ?? 1;
   const isSingleRear =
     axleConfig?.rearAxleCount === 1 && axleConfig?.rearAxleType === 'single';
 
-  switch (pos) {
-    case 'F_LH':
-      return 'FL1';
-    case 'F_RH':
-      return 'FR1';
-    case 'R1_LH_OUT':
-      return isSingleRear ? 'RL1' : 'R1-L1';
-    case 'R1_LH_IN':
-      return 'R1-L2';
-    case 'R1_RH_IN':
-      return 'R1-R2';
-    case 'R1_RH_OUT':
-      return isSingleRear ? 'RR1' : 'R1-R1';
-    case 'R2_LH_OUT':
-      return 'R2-L1';
-    case 'R2_LH_IN':
-      return 'R2-L2';
-    case 'R2_RH_IN':
-      return 'R2-R2';
-    case 'R2_RH_OUT':
-      return 'R2-R1';
-    case 'R3_LH_OUT':
-      return 'R3-L1';
-    case 'R3_LH_IN':
-      return 'R3-L2';
-    case 'R3_RH_IN':
-      return 'R3-R2';
-    case 'R3_RH_OUT':
-      return 'R3-R1';
-    case 'SPARE_1':
-      return 'SP1';
-    case 'SPARE_2':
-      return 'SP2';
-  }
+  let sideDesc = '';
+  if (pos === 'F_LH') sideDesc = 'Front Left';
+  else if (pos === 'F_RH') sideDesc = 'Front Right';
+  else if (pos.endsWith('_LH_OUT')) sideDesc = isSingleRear ? 'Left' : 'Left Outer';
+  else if (pos.endsWith('_LH_IN')) sideDesc = 'Left Inner';
+  else if (pos.endsWith('_RH_IN')) sideDesc = 'Right Inner';
+  else if (pos.endsWith('_RH_OUT')) sideDesc = isSingleRear ? 'Right' : 'Right Outer';
+
+  return `Axle ${axleNum} ${sideDesc} (${code})`;
 }
 
 export function inferTyreMake(punchNumber?: string): string {

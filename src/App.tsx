@@ -67,6 +67,7 @@ export default function App() {
   const handleSelectUnitForInspection = (unitId: string) => {
     setSelectedUnitId(unitId);
     setViewMode('inspection');
+    setPrintMode('unit');
   };
 
   const handleUpdateTyre = (
@@ -158,6 +159,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setViewMode('matrix');
+                setPrintMode('matrix');
                 setAlertFilter('all');
               }}
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
@@ -175,7 +177,10 @@ export default function App() {
             {/* Tile 2: Tyre Inspection Schematic */}
             <button
               type="button"
-              onClick={() => setViewMode('inspection')}
+              onClick={() => {
+                setViewMode('inspection');
+                setPrintMode('unit');
+              }}
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
                 viewMode === 'inspection'
                   ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
@@ -193,6 +198,7 @@ export default function App() {
               type="button"
               onClick={() => {
                 setViewMode('matrix');
+                setPrintMode('matrix');
                 setAlertFilter(alertFilter === 'red' ? 'all' : 'red');
               }}
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${

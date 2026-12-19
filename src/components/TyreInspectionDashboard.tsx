@@ -14,13 +14,13 @@ import {
   formatDisplayDate,
   getActivePositions,
   getDefaultTyreSpec,
+  getPositionDisplayLabel,
   getRegisterLocationCode,
   getTyreSeverity,
   getUnitAlertSummary,
   getUnitNotifications,
   inferTyreMake,
   isDotExpired,
-  POSITION_METADATA,
 } from '../utils/tyreUtils';
 
 interface TyreInspectionDashboardProps {
@@ -52,43 +52,6 @@ const CONDITION_OPTIONS = [
   'Critical Tread',
   'Warning',
 ];
-
-function getCardPositionCode(pos: TyrePositionKey): string {
-  switch (pos) {
-    case 'F_LH':
-      return '1-L1';
-    case 'F_RH':
-      return '1-R1';
-    case 'R1_LH_OUT':
-      return '2-L1';
-    case 'R1_LH_IN':
-      return '2-L2';
-    case 'R1_RH_IN':
-      return '2-R2';
-    case 'R1_RH_OUT':
-      return '2-R1';
-    case 'R2_LH_OUT':
-      return '3-L1';
-    case 'R2_LH_IN':
-      return '3-L2';
-    case 'R2_RH_IN':
-      return '3-R2';
-    case 'R2_RH_OUT':
-      return '3-R1';
-    case 'R3_LH_OUT':
-      return '4-L1';
-    case 'R3_LH_IN':
-      return '4-L2';
-    case 'R3_RH_IN':
-      return '4-R2';
-    case 'R3_RH_OUT':
-      return '4-R1';
-    case 'SPARE_1':
-      return 'ST-1';
-    case 'SPARE_2':
-      return 'ST-2';
-  }
-}
 
 export const TyreInspectionDashboard: React.FC<
   TyreInspectionDashboardProps
@@ -313,7 +276,7 @@ export const TyreInspectionDashboard: React.FC<
         key={pos}
         type="button"
         onClick={() => onInspectTyre(pos)}
-        title={`${POSITION_METADATA[pos].fullLabel} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)} · DOT: ${tyre?.dotYear || 'N/A'}`}
+        title={`${getPositionDisplayLabel(pos, axleConfig)} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)} · DOT: ${tyre?.dotYear || 'N/A'}`}
         className={`group relative flex flex-col items-center justify-center transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 rounded-[14px] ${
           isEditingThis ? 'ring-2 ring-[#E7F53D] ring-offset-2' : ''
         }`}
@@ -480,7 +443,7 @@ export const TyreInspectionDashboard: React.FC<
         key={pos}
         type="button"
         onClick={() => onInspectTyre(pos)}
-        title={`${POSITION_METADATA[pos].fullLabel} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)}`}
+        title={`${getPositionDisplayLabel(pos, axleConfig)} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)}`}
         className="relative flex flex-col items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 rounded-full"
       >
         {/* Clean Condition Color Indicator Above Spare Tyre */}
@@ -540,28 +503,32 @@ export const TyreInspectionDashboard: React.FC<
   };
 
   const allRearAxles: Array<{
-    hub: string;
+    key: string;
+    serialNum: number;
     lhOut: TyrePositionKey;
     lhIn: TyrePositionKey;
     rhIn: TyrePositionKey;
     rhOut: TyrePositionKey;
   }> = [
     {
-      hub: 'R1',
+      key: 'R1',
+      serialNum: axleConfig.hasFrontAxle ? 2 : 1,
       lhOut: 'R1_LH_OUT',
       lhIn: 'R1_LH_IN',
       rhIn: 'R1_RH_IN',
       rhOut: 'R1_RH_OUT',
     },
     {
-      hub: 'R2',
+      key: 'R2',
+      serialNum: axleConfig.hasFrontAxle ? 3 : 2,
       lhOut: 'R2_LH_OUT',
       lhIn: 'R2_LH_IN',
       rhIn: 'R2_RH_IN',
       rhOut: 'R2_RH_OUT',
     },
     {
-      hub: 'R3',
+      key: 'R3',
+      serialNum: axleConfig.hasFrontAxle ? 4 : 3,
       lhOut: 'R3_LH_OUT',
       lhIn: 'R3_LH_IN',
       rhIn: 'R3_RH_IN',
@@ -690,43 +657,59 @@ export const TyreInspectionDashboard: React.FC<
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
             <div className="flex flex-col items-center space-y-6">
               {axleConfig.hasFrontAxle && (
-                <div className="w-full max-w-sm flex items-center justify-between gap-1">
-                  <div className="flex items-center">
-                    {renderTyreButton('F_LH', 'L1')}
-                  </div>
-                  <div className="flex-1 flex flex-col items-center justify-center -mt-4">
-                    <span className="text-xs font-extrabold tracking-wider text-slate-500 mb-1.5">
-                      FR
-                    </span>
-                    <div className="h-[5px] w-full bg-slate-500 rounded-full" />
-                  </div>
-                  <div className="flex items-center">
-                    {renderTyreButton('F_RH', 'R1')}
+                <div className="w-full max-w-[420px] flex items-center gap-2.5">
+                  <span
+                    aria-label="Axle 1"
+                    className="w-6 h-6 rounded-full bg-slate-900 text-[#E7F53D] text-xs font-extrabold flex items-center justify-center shrink-0 mt-3"
+                  >
+                    1
+                  </span>
+                  <div className="flex-1 flex items-center justify-between gap-1">
+                    <div className="flex items-center">
+                      {renderTyreButton('F_LH', 'L1')}
+                    </div>
+                    <div className="flex-1 flex flex-col items-center justify-center -mt-4">
+                      <span className="text-[11px] font-extrabold tracking-wider text-slate-500 uppercase mb-1.5">
+                        AXLE 1 · FR
+                      </span>
+                      <div className="h-[5px] w-full bg-slate-500 rounded-full" />
+                    </div>
+                    <div className="flex items-center">
+                      {renderTyreButton('F_RH', 'R1')}
+                    </div>
                   </div>
                 </div>
               )}
 
               {rearAxles.map((axle) => (
                 <div
-                  key={axle.hub}
-                  className="w-full max-w-sm flex items-center justify-between gap-1"
+                  key={axle.key}
+                  className="w-full max-w-[420px] flex items-center gap-2.5"
                 >
-                  <div className="flex items-center gap-2">
-                    {renderTyreButton(axle.lhOut, 'L1')}
-                    {axleConfig.rearAxleType === 'dual' &&
-                      renderTyreButton(axle.lhIn, 'L2')}
-                  </div>
-                  <div className="flex-1 flex items-center pt-3">
-                    <div className="h-[5px] flex-1 bg-slate-500" />
-                    <div className="w-10 h-10 rounded-full bg-slate-500 shadow-xs flex items-center justify-center font-extrabold text-xs text-white shrink-0">
-                      {axle.hub}
+                  <span
+                    aria-label={`Axle ${axle.serialNum}`}
+                    className="w-6 h-6 rounded-full bg-slate-900 text-[#E7F53D] text-xs font-extrabold flex items-center justify-center shrink-0 mt-3"
+                  >
+                    {axle.serialNum}
+                  </span>
+                  <div className="flex-1 flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-2">
+                      {renderTyreButton(axle.lhOut, 'L1')}
+                      {axleConfig.rearAxleType === 'dual' &&
+                        renderTyreButton(axle.lhIn, 'L2')}
                     </div>
-                    <div className="h-[5px] flex-1 bg-slate-500" />
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {axleConfig.rearAxleType === 'dual' &&
-                      renderTyreButton(axle.rhIn, 'R2')}
-                    {renderTyreButton(axle.rhOut, 'R1')}
+                    <div className="flex-1 flex items-center pt-3">
+                      <div className="h-[5px] flex-1 bg-slate-500" />
+                      <div className="w-10 h-10 rounded-full bg-slate-500 shadow-xs flex items-center justify-center font-extrabold text-sm text-white shrink-0">
+                        {axle.serialNum}
+                      </div>
+                      <div className="h-[5px] flex-1 bg-slate-500" />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {axleConfig.rearAxleType === 'dual' &&
+                        renderTyreButton(axle.rhIn, 'R2')}
+                      {renderTyreButton(axle.rhOut, 'R1')}
+                    </div>
                   </div>
                 </div>
               ))}
@@ -976,11 +959,11 @@ export const TyreInspectionDashboard: React.FC<
             <div className="space-y-4">
               {displayedPositions.map((pos) => {
                 const tyre = selectedUnit.tyres[pos];
-                const meta = POSITION_METADATA[pos];
                 const severity = getTyreSeverity(tyre);
                 const expired = isDotExpired(tyre?.dotYear);
                 const isEditing = editingCardPos === pos;
                 const posCode = getRegisterLocationCode(pos, axleConfig);
+                const posFullLabel = getPositionDisplayLabel(pos, axleConfig);
                 const displayMake =
                   tyre?.make || inferTyreMake(tyre?.punchNumber);
 
@@ -1033,13 +1016,13 @@ export const TyreInspectionDashboard: React.FC<
                     <button
                       type="button"
                       onClick={() => onInspectTyre(pos)}
-                      title={`Inspect ${posCode} (${meta.fullLabel})`}
+                      title={`Inspect ${posCode} (${posFullLabel})`}
                       className={`relative z-10 w-[70px] h-[70px] sm:w-[76px] sm:h-[76px] -mr-[34px] sm:-mr-[36px] rounded-full bg-white border-[6px] ${circleBorderClass} shadow-[0_6px_16px_-4px_rgba(15,23,42,0.22)] flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer`}
                     >
                       <span
                         className={`font-extrabold text-slate-950 tracking-tight leading-none font-mono ${
-                          posCode.length > 4
-                            ? 'text-xs sm:text-sm'
+                          posCode.length >= 4
+                            ? 'text-sm sm:text-[15px]'
                             : 'text-base sm:text-lg'
                         }`}
                       >
@@ -1185,7 +1168,7 @@ export const TyreInspectionDashboard: React.FC<
                                       {posCode}
                                     </span>
                                     <span className="text-xs font-medium text-slate-500">
-                                      {meta.fullLabel}
+                                      {posFullLabel}
                                     </span>
                                   </div>
                                   <span className="text-[11px] font-bold text-[#667A00] bg-[#E7F53D]/40 px-2 py-0.5 rounded">

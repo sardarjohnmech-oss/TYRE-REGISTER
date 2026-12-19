@@ -25,6 +25,7 @@ import {
   formatTableDate,
   getActivePositions,
   getDefaultTyreSpec,
+  getPositionDisplayLabel,
   getRegisterLocationCode,
   getTyreSeverity,
   getUnitAlertSummary,
@@ -34,7 +35,6 @@ import {
   inferTyrePattern,
   isDotExpired,
   parseDualDepthInput,
-  POSITION_METADATA,
 } from '../utils/tyreUtils';
 
 interface TyreRegisterMatrixProps {
@@ -1123,7 +1123,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                             {/* Location */}
                             <td
                               className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono font-bold text-[11px] text-slate-800 whitespace-nowrap`}
-                              title={POSITION_METADATA[pos].fullLabel}
+                              title={getPositionDisplayLabel(pos, unit.axleConfig)}
                             >
                               {locCode}
                             </td>

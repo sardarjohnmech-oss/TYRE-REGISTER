@@ -3,9 +3,9 @@ import { AlertTriangle, CheckCircle2, X, XCircle } from 'lucide-react';
 import { FleetUnit, TyrePositionKey, TyreRecord } from '../types/fleet';
 import {
   getDefaultTyreSpec,
+  getPositionDisplayLabel,
   getTyreSeverity,
   isDotExpired,
-  POSITION_METADATA,
 } from '../utils/tyreUtils';
 
 interface TyreInspectModalProps {
@@ -34,7 +34,6 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
   onSave,
 }) => {
   const existing = unit.tyres[position];
-  const meta = POSITION_METADATA[position];
   const defaultSpec = getDefaultTyreSpec(unit.category);
 
   const [punchNumber, setPunchNumber] = useState(existing?.punchNumber ?? '');
@@ -167,7 +166,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                 Tyre Position
               </div>
               <div className="font-semibold text-sm text-slate-900 mt-0.5">
-                {meta.fullLabel}
+                {getPositionDisplayLabel(position, unit.axleConfig)}
               </div>
             </div>
           </div>
