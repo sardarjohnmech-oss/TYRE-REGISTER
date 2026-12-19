@@ -35,13 +35,19 @@ export interface AxleConfig {
 
 export interface TyreRecord {
   punchNumber: string;
+  serialNumber?: string;
+  make?: string;
+  pattern?: string;
   depthMm: number | null;
+  depthOuterMm?: number | null;
+  depthInnerMm?: number | null;
   dotYear: number | null;
   condition: string;
   remark: string;
   tyreSize?: string;
   pressurePsi?: number | null;
   mountedDate?: string;
+  mountingKms?: number | null;
   lastInspectedDate?: string;
   mileageKm?: number | null;
 }

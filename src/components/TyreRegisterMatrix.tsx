@@ -21,12 +21,19 @@ import {
 import {
   ALL_POSITION_KEYS,
   exportFleetToCSV,
-  formatDepth,
+  formatDualDepth,
+  formatTableDate,
   getActivePositions,
+  getDefaultTyreSpec,
+  getRegisterLocationCode,
   getTyreSeverity,
   getUnitAlertSummary,
+  inferMountedDate,
+  inferMountingKms,
+  inferTyreMake,
+  inferTyrePattern,
   isDotExpired,
-  isPositionActive,
+  parseDualDepthInput,
   POSITION_METADATA,
 } from '../utils/tyreUtils';
 
@@ -46,64 +53,32 @@ interface TyreRegisterMatrixProps {
   onPrintSingleUnit: (unitId: string) => void;
 }
 
+type EditableTyreField =
+  | 'punchNumber'
+  | 'serialNumber'
+  | 'tyreSize'
+  | 'make'
+  | 'pattern'
+  | 'dotYear'
+  | 'mountedDate'
+  | 'mountingKms'
+  | 'depth'
+  | 'pressurePsi'
+  | 'lastInspectedDate'
+  | 'mileageKm'
+  | 'conditionRemark';
+
 type EditingCell =
   | {
       unitId: string;
       position: TyrePositionKey;
-      field: 'punchNumber' | 'depthMm';
+      field: EditableTyreField;
     }
   | {
       unitId: string;
       field: 'remark';
     }
   | null;
-
-const AXLE_GROUPS: {
-  title: string;
-  positions: { key: TyrePositionKey; label: string }[];
-}[] = [
-  {
-    title: 'Front Axle',
-    positions: [
-      { key: 'F_LH', label: 'LH' },
-      { key: 'F_RH', label: 'RH' },
-    ],
-  },
-  {
-    title: 'Rear Axle - 1',
-    positions: [
-      { key: 'R1_LH_IN', label: 'LH-IN' },
-      { key: 'R1_LH_OUT', label: 'LH-OUT' },
-      { key: 'R1_RH_IN', label: 'RH-IN' },
-      { key: 'R1_RH_OUT', label: 'RH-OUT' },
-    ],
-  },
-  {
-    title: 'Rear Axle - 2',
-    positions: [
-      { key: 'R2_LH_IN', label: 'LH-IN' },
-      { key: 'R2_LH_OUT', label: 'LH-OUT' },
-      { key: 'R2_RH_IN', label: 'RH-IN' },
-      { key: 'R2_RH_OUT', label: 'RH-OUT' },
-    ],
-  },
-  {
-    title: 'Rear Axle - 3',
-    positions: [
-      { key: 'R3_LH_IN', label: 'LH-IN' },
-      { key: 'R3_LH_OUT', label: 'LH-OUT' },
-      { key: 'R3_RH_IN', label: 'RH-IN' },
-      { key: 'R3_RH_OUT', label: 'RH-OUT' },
-    ],
-  },
-  {
-    title: 'Spare Tyre',
-    positions: [
-      { key: 'SPARE_1', label: '1' },
-      { key: 'SPARE_2', label: '2' },
-    ],
-  },
-];
 
 const VEHICLE_CATEGORIES: Array<'All' | VehicleCategory> = [
   'All',
@@ -216,24 +191,103 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       ) {
         return true;
       }
-      return ALL_POSITION_KEYS.some((pos) =>
-        unit.tyres[pos]?.punchNumber?.toLowerCase().includes(q)
-      );
+      return ALL_POSITION_KEYS.some((pos) => {
+        const tyre = unit.tyres[pos];
+        if (!tyre) return false;
+        const loc = getRegisterLocationCode(pos, unit.axleConfig).toLowerCase();
+        const make = (tyre.make || inferTyreMake(tyre.punchNumber)).toLowerCase();
+        const pattern = (
+          tyre.pattern || inferTyrePattern(tyre.punchNumber, unit.category)
+        ).toLowerCase();
+        const tyreSize = (
+          tyre.tyreSize || getDefaultTyreSpec(unit.category).tyreSize
+        ).toLowerCase();
+        return (
+          loc.includes(q) ||
+          tyre.punchNumber?.toLowerCase().includes(q) ||
+          tyre.serialNumber?.toLowerCase().includes(q) ||
+          tyreSize.includes(q) ||
+          make.includes(q) ||
+          pattern.includes(q) ||
+          tyre.condition?.toLowerCase().includes(q) ||
+          tyre.remark?.toLowerCase().includes(q)
+        );
+      });
     });
   }, [units, searchQuery, categoryFilter, alertFilter]);
 
   const startEditingTyre = (
     unit: FleetUnit,
     position: TyrePositionKey,
-    field: 'punchNumber' | 'depthMm'
+    field: EditableTyreField
   ) => {
     const current = unit.tyres[position];
-    const initial =
-      field === 'punchNumber'
-        ? current?.punchNumber ?? ''
-        : current?.depthMm !== null && current?.depthMm !== undefined
-          ? String(current.depthMm)
-          : '';
+    const defaultSpec = getDefaultTyreSpec(unit.category);
+    const readingKm = current?.mileageKm ?? unit.odometerKm;
+    let initial = '';
+    switch (field) {
+      case 'punchNumber':
+        initial = current?.punchNumber ?? '';
+        break;
+      case 'serialNumber':
+        initial = current?.serialNumber ?? 'NIL';
+        break;
+      case 'tyreSize':
+        initial = current?.tyreSize ?? defaultSpec.tyreSize;
+        break;
+      case 'make':
+        initial = current?.make ?? inferTyreMake(current?.punchNumber);
+        if (initial === '—') initial = '';
+        break;
+      case 'pattern':
+        initial =
+          current?.pattern ??
+          inferTyrePattern(current?.punchNumber, unit.category);
+        if (initial === '—') initial = '';
+        break;
+      case 'dotYear':
+        initial =
+          current?.dotYear !== null && current?.dotYear !== undefined
+            ? String(current.dotYear)
+            : '';
+        break;
+      case 'mountedDate':
+        initial =
+          current?.mountedDate ||
+          inferMountedDate(current?.lastInspectedDate || unit.lastInspected);
+        break;
+      case 'mountingKms': {
+        const mKm = current?.mountingKms ?? inferMountingKms(readingKm);
+        initial = mKm !== null && mKm !== undefined ? String(mKm) : '';
+        break;
+      }
+      case 'depth': {
+        const formatted = formatDualDepth(current);
+        initial = formatted === '—' ? '' : formatted;
+        break;
+      }
+      case 'pressurePsi': {
+        const psi = current?.pressurePsi ?? defaultSpec.pressurePsi;
+        initial = psi !== null && psi !== undefined ? String(psi) : '';
+        break;
+      }
+      case 'lastInspectedDate':
+        initial = current?.lastInspectedDate ?? unit.lastInspected ?? '';
+        break;
+      case 'mileageKm':
+        initial =
+          readingKm !== null && readingKm !== undefined
+            ? String(readingKm)
+            : '';
+        break;
+      case 'conditionRemark':
+        initial =
+          current?.remark ||
+          (current?.condition && current.condition !== 'Good'
+            ? current.condition
+            : '');
+        break;
+    }
     setDraftValue(initial);
     setEditingCell({ unitId: unit.id, position, field });
   };
@@ -247,17 +301,87 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
     if (!editingCell) return;
     if (editingCell.field === 'remark') {
       onUpdateUnitRemark(editingCell.unitId, draftValue.trim());
-    } else if (editingCell.field === 'punchNumber') {
-      onUpdateTyre(editingCell.unitId, editingCell.position, {
-        punchNumber: draftValue.trim().toUpperCase(),
-      });
-    } else {
-      const parsed = parseFloat(draftValue);
-      onUpdateTyre(editingCell.unitId, editingCell.position, {
-        depthMm: Number.isNaN(parsed)
-          ? null
-          : Math.max(0, Math.min(30, Math.round(parsed * 10) / 10)),
-      });
+      setEditingCell(null);
+      return;
+    }
+
+    const { unitId, position, field } = editingCell;
+    const val = draftValue.trim();
+
+    switch (field) {
+      case 'punchNumber':
+        onUpdateTyre(unitId, position, {
+          punchNumber: val.toUpperCase(),
+        });
+        break;
+      case 'serialNumber':
+        onUpdateTyre(unitId, position, {
+          serialNumber: val ? val.toUpperCase() : 'NIL',
+        });
+        break;
+      case 'tyreSize':
+        onUpdateTyre(unitId, position, {
+          tyreSize: val.toUpperCase(),
+        });
+        break;
+      case 'make':
+        onUpdateTyre(unitId, position, { make: val });
+        break;
+      case 'pattern':
+        onUpdateTyre(unitId, position, { pattern: val.toUpperCase() });
+        break;
+      case 'dotYear': {
+        const parsedYear = parseInt(val, 10);
+        onUpdateTyre(unitId, position, {
+          dotYear:
+            val === '' || Number.isNaN(parsedYear) ? null : parsedYear,
+        });
+        break;
+      }
+      case 'mountedDate':
+        onUpdateTyre(unitId, position, { mountedDate: val });
+        break;
+      case 'mountingKms': {
+        const cleaned = val.replace(/,/g, '');
+        const parsed = parseInt(cleaned, 10);
+        onUpdateTyre(unitId, position, {
+          mountingKms:
+            cleaned === '' || Number.isNaN(parsed)
+              ? null
+              : Math.max(0, parsed),
+        });
+        break;
+      }
+      case 'depth':
+        onUpdateTyre(unitId, position, parseDualDepthInput(val));
+        break;
+      case 'pressurePsi': {
+        const parsed = parseInt(val, 10);
+        onUpdateTyre(unitId, position, {
+          pressurePsi:
+            val === '' || Number.isNaN(parsed)
+              ? null
+              : Math.max(0, Math.min(200, parsed)),
+        });
+        break;
+      }
+      case 'lastInspectedDate':
+        onUpdateTyre(unitId, position, { lastInspectedDate: val });
+        break;
+      case 'mileageKm': {
+        const cleaned = val.replace(/,/g, '');
+        const parsed = parseInt(cleaned, 10);
+        onUpdateTyre(unitId, position, {
+          mileageKm:
+            cleaned === '' || Number.isNaN(parsed)
+              ? null
+              : Math.max(0, parsed),
+        });
+        break;
+      }
+      case 'conditionRemark':
+        onUpdateTyre(unitId, position, { remark: val });
+        break;
     }
     setEditingCell(null);
   };
@@ -280,14 +404,12 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       {/* Top Context Pill (matches "DASHBOARD (eye)" pill in reference) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="soft-pill inline-flex items-center gap-2.5 px-4 py-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
-          <span>FLEET MATRIX</span>
+          <span>FLEET REGISTER</span>
           <Eye className="w-3.5 h-3.5 text-[#758A00]" />
         </div>
 
         <div className="text-xs text-slate-500 font-medium hidden sm:flex items-center gap-2">
-          <span>Top row: Punch #</span>
-          <span aria-hidden="true">·</span>
-          <span>Bottom row: Depth (mm)</span>
+          <span>Depth format: Outer | Inner (mm)</span>
           <span aria-hidden="true">·</span>
           <span>Click any cell to edit inline</span>
         </div>
@@ -690,72 +812,70 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
         </div>
       </div>
 
-      {/* Main White Rounded Table Card (Matching Reference Table Aesthetics) */}
+      {/* Main White Rounded Register Table (Vertical Per-Tyre Rows Matching Reference Columns) */}
       <div className="soft-card overflow-hidden">
-        <div className="overflow-x-auto matrix-scroll max-h-[calc(100vh-340px)] min-h-[420px]">
-          <table className="w-max min-w-full border-collapse text-xs">
-            <thead className="sticky top-0 z-30 bg-white">
-              {/* Grouped Axle Row */}
-              <tr className="bg-[#F9FBE8] border-b border-[#e5edb8]">
-                <th
-                  colSpan={3}
-                  className="sticky left-0 z-40 bg-[#F9FBE8] text-left px-5 py-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-700"
-                >
-                  Fleet Unit
+        <div className="overflow-x-auto matrix-scroll max-h-[calc(100vh-300px)] min-h-[460px]">
+          <table className="w-full min-w-[1640px] border-collapse text-xs">
+            <thead className="sticky top-0 z-30">
+              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400">
+                <th className="sticky left-0 z-40 bg-[#E7F53D] border-r border-slate-400/70 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[98px] min-w-[98px]">
+                  Unit Number
                 </th>
-                {AXLE_GROUPS.map((group) => (
-                  <th
-                    key={group.title}
-                    colSpan={group.positions.length}
-                    className="px-2 py-2.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#5B6E00] border-l border-[#e5edb8] whitespace-nowrap"
-                  >
-                    {group.title}
-                  </th>
-                ))}
-                <th
-                  rowSpan={2}
-                  className="px-4 py-3 text-left text-[11px] font-semibold text-slate-600 border-l border-[#e5edb8] min-w-[200px] align-bottom"
-                >
-                  Remark
-                </th>
-                <th
-                  rowSpan={2}
-                  className="px-4 py-3 text-center text-[11px] font-semibold text-slate-600 border-l border-slate-100 align-bottom w-[68px]"
-                >
-                  Action
-                </th>
-              </tr>
-
-              {/* Sub-Column Header Row */}
-              <tr className="bg-white border-b border-slate-200/80">
-                <th className="sticky left-0 z-40 bg-white px-5 py-2.5 text-left text-[11px] font-semibold text-slate-500 w-[108px] min-w-[108px] max-w-[108px]">
-                  Unit
-                </th>
-                <th className="sticky left-[108px] z-40 bg-white px-2 py-2.5 text-center text-[11px] font-semibold text-slate-500 w-[56px] min-w-[56px] max-w-[56px]">
-                  View
-                </th>
-                <th className="sticky left-[164px] z-40 bg-white px-3 py-2.5 text-left text-[11px] font-semibold text-slate-500 w-[230px] min-w-[230px] max-w-[230px] shadow-[6px_0_12px_-8px_rgba(72,84,12,0.16)]">
+                <th className="sticky left-[98px] z-40 bg-[#E7F53D] border-r border-slate-400/70 px-3.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[220px] min-w-[220px] shadow-[4px_0_10px_-6px_rgba(15,23,42,0.18)]">
                   Description
                 </th>
-                {AXLE_GROUPS.flatMap((group) =>
-                  group.positions.map((pos, idx) => (
-                    <th
-                      key={pos.key}
-                      className={`px-2 py-2.5 text-center text-[11px] font-semibold text-slate-500 min-w-[84px] whitespace-nowrap ${
-                        idx === 0 ? 'border-l border-slate-100' : ''
-                      }`}
-                    >
-                      {pos.label}
-                    </th>
-                  ))
-                )}
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[76px]">
+                  Location
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[106px]">
+                  Punch Number
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[92px]">
+                  Serial Number
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[104px]">
+                  Tyre Size
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[100px]">
+                  Make
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[82px]">
+                  Pattern
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[70px]">
+                  DOT
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[104px]">
+                  Mounting Date
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[98px]">
+                  Mounting KMS
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[92px]">
+                  Depth
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[84px]">
+                  Air Pressure
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[104px]">
+                  Last Inspection
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[90px]">
+                  Reading
+                </th>
+                <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[84px]">
+                  Status
+                </th>
+                <th className="px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[170px]">
+                  Condition / Remark
+                </th>
               </tr>
             </thead>
 
             <tbody>
               {filteredUnits.length === 0 ? (
                 <tr>
-                  <td colSpan={21} className="py-16 px-6 text-center bg-white">
+                  <td colSpan={17} className="py-16 px-6 text-center bg-white">
                     <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-slate-700">
                       No fleet units match your current filter.
@@ -767,311 +887,680 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                 </tr>
               ) : (
                 filteredUnits.map((unit) => {
+                  const activePositions = getActivePositions(unit.axleConfig);
+                  const rowSpanCount = Math.max(1, activePositions.length);
                   const summary = getUnitAlertSummary(unit);
-                  const isEditingRemark =
+                  const isEditingUnitRemark =
                     editingCell?.field === 'remark' &&
                     editingCell.unitId === unit.id;
 
                   return (
                     <React.Fragment key={unit.id}>
-                      {/* TOP SUB-ROW: TYRE PUNCH NUMBER */}
-                      <tr className="group transition-colors hover:bg-[#FCFDEA]">
-                        {/* Sticky Unit Link */}
-                        <td
-                          rowSpan={2}
-                          className="sticky left-0 z-20 bg-white group-hover:bg-[#FCFDEA] border-b border-slate-100 px-5 py-3 align-middle w-[108px] min-w-[108px] max-w-[108px]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onSelectUnit(unit.id)}
-                            className="font-mono text-xs font-bold text-slate-900 bg-[#E7F53D]/45 hover:bg-[#E7F53D] px-2 py-0.5 rounded-md transition-colors text-left cursor-pointer inline-block"
+                      {activePositions.map((pos, idx) => {
+                        const isFirst = idx === 0;
+                        const isLast = idx === activePositions.length - 1;
+                        const tyre = unit.tyres[pos];
+                        const severity = getTyreSeverity(tyre);
+                        const dotExpired = isDotExpired(tyre?.dotYear);
+                        const locCode = getRegisterLocationCode(
+                          pos,
+                          unit.axleConfig
+                        );
+                        const defaultSpec = getDefaultTyreSpec(unit.category);
+                        const displayTyreSize =
+                          tyre?.tyreSize || defaultSpec.tyreSize;
+                        const displayMake =
+                          tyre?.make || inferTyreMake(tyre?.punchNumber);
+                        const displayPattern =
+                          tyre?.pattern ||
+                          inferTyrePattern(tyre?.punchNumber, unit.category);
+                        const displaySerial = tyre?.serialNumber || 'NIL';
+                        const readingKm = tyre?.mileageKm ?? unit.odometerKm;
+                        const mountingKm =
+                          tyre?.mountingKms ?? inferMountingKms(readingKm);
+                        const mountedDateIso =
+                          tyre?.mountedDate ||
+                          inferMountedDate(
+                            tyre?.lastInspectedDate || unit.lastInspected
+                          );
+                        const displayMountedDate =
+                          formatTableDate(mountedDateIso);
+                        const displayMountingKms =
+                          mountingKm !== null && mountingKm !== undefined
+                            ? mountingKm.toLocaleString()
+                            : '—';
+                        const airPressure =
+                          tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+                        const displayReading =
+                          readingKm !== null && readingKm !== undefined
+                            ? readingKm.toLocaleString()
+                            : '—';
+                        const displayDepth = formatDualDepth(tyre);
+                        const displayDate = formatTableDate(
+                          tyre?.lastInspectedDate || unit.lastInspected
+                        );
+                        const displayConditionRemark =
+                          tyre?.remark ||
+                          (tyre?.condition && tyre.condition !== 'Good'
+                            ? tyre.condition
+                            : '');
+
+                        const rowBottomBorder = isLast
+                          ? 'border-b-2 border-b-slate-400/80'
+                          : 'border-b border-b-slate-200';
+
+                        const statusCellClass =
+                          severity === 'red'
+                            ? 'bg-red-100/90 text-red-700 font-bold'
+                            : severity === 'yellow'
+                              ? 'bg-amber-100/90 text-amber-800 font-bold'
+                              : severity === 'green'
+                                ? 'bg-emerald-100/75 text-emerald-800 font-semibold'
+                                : 'bg-slate-50 text-slate-400 font-medium';
+
+                        const statusLabel =
+                          severity === 'red'
+                            ? 'Critical'
+                            : severity === 'yellow'
+                              ? 'Warning'
+                              : severity === 'green'
+                                ? 'Safe'
+                                : '—';
+
+                        const isEditingField = (field: EditableTyreField) =>
+                          editingCell?.unitId === unit.id &&
+                          editingCell.field === field &&
+                          'position' in editingCell &&
+                          editingCell.position === pos;
+
+                        return (
+                          <tr
+                            key={`${unit.id}-${pos}`}
+                            className="bg-white hover:bg-[#FCFDEA] transition-colors"
                           >
-                            {unit.unitNumber}
-                          </button>
-                          <div className="mt-1.5">
-                            {summary.redCount > 0 ? (
-                              <span className="text-[10px] font-bold text-red-600 tabular-nums">
-                                {summary.redCount} Critical
-                              </span>
-                            ) : summary.yellowCount > 0 ? (
-                              <span className="text-[10px] font-bold text-amber-600 tabular-nums">
-                                {summary.yellowCount} Warn
-                              </span>
-                            ) : (
-                              <span className="text-[10px] font-semibold text-emerald-700">
-                                Nominal
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        {/* Sticky Quick Inspect Eye Icon */}
-                        <td
-                          rowSpan={2}
-                          className="sticky left-[108px] z-20 bg-white group-hover:bg-[#FCFDEA] border-b border-slate-100 px-2 py-3 text-center align-middle w-[56px] min-w-[56px] max-w-[56px]"
-                        >
-                          <button
-                            type="button"
-                            onClick={() => onSelectUnit(unit.id)}
-                            title={`Inspect ${unit.unitNumber}`}
-                            aria-label={`Inspect ${unit.unitNumber}`}
-                            className="p-1.5 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </button>
-                        </td>
-
-                        {/* Sticky Description */}
-                        <td
-                          rowSpan={2}
-                          className="sticky left-[164px] z-20 bg-white group-hover:bg-[#FCFDEA] border-b border-slate-100 px-3 py-3 align-middle w-[230px] min-w-[230px] max-w-[230px] shadow-[6px_0_12px_-8px_rgba(72,84,12,0.12)]"
-                        >
-                          <div className="font-semibold text-slate-800 text-xs leading-snug">
-                            {unit.description}
-                          </div>
-                          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-                            {unit.category} · {unit.odometerKm.toLocaleString()}{' '}
-                            km
-                          </div>
-                        </td>
-
-                        {/* Punch Number Cells */}
-                        {ALL_POSITION_KEYS.map((pos, idx) => {
-                          const active = isPositionActive(unit.axleConfig, pos);
-                          const tyre = unit.tyres[pos];
-                          const isEditing =
-                            editingCell?.field === 'punchNumber' &&
-                            editingCell.unitId === unit.id &&
-                            editingCell.position === pos;
-                          const isGroupBoundary =
-                            idx === 0 ||
-                            idx === 2 ||
-                            idx === 6 ||
-                            idx === 10 ||
-                            idx === 14;
-
-                          if (!active) {
-                            return (
+                            {/* Merged Sticky Unit Number Cell */}
+                            {isFirst && (
                               <td
-                                key={`${unit.id}-${pos}-punch`}
-                                rowSpan={2}
-                                className={`border-b border-slate-100 text-slate-300 text-center align-middle select-none font-mono text-[10px] ${
-                                  isGroupBoundary
-                                    ? 'border-l border-l-slate-100'
-                                    : ''
-                                }`}
+                                rowSpan={rowSpanCount}
+                                className="sticky left-0 z-20 bg-white border-r border-slate-300 border-b-2 border-b-slate-400/80 px-2.5 py-3 text-center align-middle w-[98px] min-w-[98px]"
                               >
-                                —
-                              </td>
-                            );
-                          }
+                                <button
+                                  type="button"
+                                  onClick={() => onSelectUnit(unit.id)}
+                                  title={`Open ${unit.unitNumber} axle inspection`}
+                                  className="font-mono text-xs font-extrabold text-slate-950 bg-[#E7F53D]/55 hover:bg-[#E7F53D] px-2 py-1 rounded-md transition-colors cursor-pointer inline-block"
+                                >
+                                  {unit.unitNumber}
+                                </button>
 
-                          return (
+                                <div className="mt-1.5 flex items-center justify-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectUnit(unit.id)}
+                                    title={`Inspect ${unit.unitNumber}`}
+                                    aria-label={`Inspect ${unit.unitNumber}`}
+                                    className="p-1 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
+                                  >
+                                    <Eye className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  <div className="relative">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOpenActionUnitId(
+                                          openActionUnitId === unit.id
+                                            ? null
+                                            : unit.id
+                                        )
+                                      }
+                                      aria-label={`Actions for ${unit.unitNumber}`}
+                                      className="p-1 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
+                                    >
+                                      <MoreVertical className="w-3.5 h-3.5" />
+                                    </button>
+
+                                    {openActionUnitId === unit.id && (
+                                      <div className="absolute left-0 top-7 z-50 w-44 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 text-left">
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenActionUnitId(null);
+                                            onSelectUnit(unit.id);
+                                          }}
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
+                                        >
+                                          Open Axle Inspection
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenActionUnitId(null);
+                                            startEditingRemark(unit);
+                                          }}
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
+                                        >
+                                          Edit Unit Remark
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenActionUnitId(null);
+                                            onPrintSingleUnit(unit.id);
+                                          }}
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
+                                        >
+                                          Print Unit Report
+                                        </button>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="mt-1">
+                                  {summary.redCount > 0 ? (
+                                    <span className="text-[10px] font-bold text-red-600 tabular-nums">
+                                      {summary.redCount} Critical
+                                    </span>
+                                  ) : summary.yellowCount > 0 ? (
+                                    <span className="text-[10px] font-bold text-amber-600 tabular-nums">
+                                      {summary.yellowCount} Warn
+                                    </span>
+                                  ) : (
+                                    <span className="text-[10px] font-semibold text-emerald-700">
+                                      Nominal
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                            )}
+
+                            {/* Merged Sticky Description Cell */}
+                            {isFirst && (
+                              <td
+                                rowSpan={rowSpanCount}
+                                className="sticky left-[98px] z-20 bg-white border-r border-slate-300 border-b-2 border-b-slate-400/80 px-3.5 py-3 text-center align-middle w-[220px] min-w-[220px] shadow-[4px_0_10px_-6px_rgba(15,23,42,0.12)]"
+                              >
+                                <div className="font-bold text-slate-900 text-xs leading-snug">
+                                  {unit.description}
+                                </div>
+                                <div className="text-[10px] text-slate-400 mt-1 tabular-nums">
+                                  {unit.category} ·{' '}
+                                  {unit.odometerKm.toLocaleString()} km
+                                </div>
+                                {isEditingUnitRemark ? (
+                                  <textarea
+                                    autoFocus
+                                    rows={2}
+                                    value={draftValue}
+                                    onChange={(e) =>
+                                      setDraftValue(e.target.value)
+                                    }
+                                    onBlur={commitEdit}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        commitEdit();
+                                      }
+                                      if (e.key === 'Escape') cancelEdit();
+                                    }}
+                                    className="mt-2 w-full px-2 py-1 text-[11px] text-left bg-white border border-[#b5c60f] rounded-md outline-none resize-none"
+                                  />
+                                ) : (
+                                  unit.remark && (
+                                    <div
+                                      onClick={() => startEditingRemark(unit)}
+                                      title="Click to edit unit remark"
+                                      className="mt-1.5 text-[10px] text-slate-500 italic line-clamp-2 cursor-text"
+                                    >
+                                      {unit.remark}
+                                    </div>
+                                  )
+                                )}
+                              </td>
+                            )}
+
+                            {/* Location */}
                             <td
-                              key={`${unit.id}-${pos}-punch`}
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono font-bold text-[11px] text-slate-800 whitespace-nowrap`}
+                              title={POSITION_METADATA[pos].fullLabel}
+                            >
+                              {locCode}
+                            </td>
+
+                            {/* Punch Number */}
+                            <td
                               onClick={() => {
-                                if (!isEditing) {
+                                if (!isEditingField('punchNumber')) {
                                   startEditingTyre(unit, pos, 'punchNumber');
                                 }
                               }}
-                              title={`${POSITION_METADATA[pos].fullLabel} · Click to edit Punch Number`}
-                              className={`border-b border-dashed border-slate-200/80 px-1.5 pt-2 pb-1 text-center align-bottom cursor-text ${
-                                isGroupBoundary
-                                  ? 'border-l border-l-slate-100'
-                                  : ''
-                              }`}
+                              title="Click to edit Punch Number"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono font-medium text-[11px] text-slate-800 cursor-text whitespace-nowrap`}
                             >
-                              {isEditing ? (
+                              {isEditingField('punchNumber') ? (
                                 <input
                                   autoFocus
                                   type="text"
                                   value={draftValue}
-                                  onChange={(e) => setDraftValue(e.target.value)}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
                                   onBlur={commitEdit}
                                   onKeyDown={(e) => {
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1 py-0.5 text-[11px] font-mono font-semibold text-center uppercase bg-white border border-[#b5c60f] rounded-md outline-none"
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
                                 />
                               ) : (
-                                <span className="font-mono font-medium text-[11px] text-slate-700 whitespace-nowrap block truncate max-w-[80px] mx-auto">
-                                  {tyre?.punchNumber || (
-                                    <span className="text-slate-300">—</span>
-                                  )}
-                                </span>
+                                tyre?.punchNumber || (
+                                  <span className="text-slate-300">—</span>
+                                )
                               )}
                             </td>
-                          );
-                        })}
 
-                        {/* REMARK Cell */}
-                        <td
-                          rowSpan={2}
-                          onClick={() => {
-                            if (!isEditingRemark) startEditingRemark(unit);
-                          }}
-                          title="Click to edit unit remark"
-                          className="border-b border-slate-100 border-l border-l-slate-100 px-4 py-3 align-middle text-left cursor-text min-w-[200px] max-w-[240px]"
-                        >
-                          {isEditingRemark ? (
-                            <textarea
-                              autoFocus
-                              rows={2}
-                              value={draftValue}
-                              onChange={(e) => setDraftValue(e.target.value)}
-                              onBlur={commitEdit}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' && !e.shiftKey) {
-                                  e.preventDefault();
-                                  commitEdit();
-                                }
-                                if (e.key === 'Escape') cancelEdit();
-                              }}
-                              className="w-full px-2 py-1 text-xs bg-white border border-[#b5c60f] rounded-lg outline-none resize-none"
-                            />
-                          ) : (
-                            <span className="text-xs text-slate-600 leading-snug line-clamp-2">
-                              {unit.remark || (
-                                <span className="text-slate-300 italic">
-                                  Add remark...
-                                </span>
-                              )}
-                            </span>
-                          )}
-                        </td>
-
-                        {/* Circular Action Menu Button */}
-                        <td
-                          rowSpan={2}
-                          className="border-b border-slate-100 border-l border-l-slate-100 px-3 py-3 text-center align-middle relative"
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setOpenActionUnitId(
-                                openActionUnitId === unit.id ? null : unit.id
-                              )
-                            }
-                            aria-label={`Actions for ${unit.unitNumber}`}
-                            className="w-8 h-8 rounded-full bg-white border border-[#e2e8be] shadow-[0_4px_12px_-2px_rgba(72,84,12,0.18)] inline-flex items-center justify-center text-slate-800 hover:bg-[#E7F53D] transition-colors cursor-pointer"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </button>
-
-                          {openActionUnitId === unit.id && (
-                            <div className="absolute right-6 top-12 z-50 w-44 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 text-left">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenActionUnitId(null);
-                                  onSelectUnit(unit.id);
-                                }}
-                                className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
-                              >
-                                Open Axle Inspection
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenActionUnitId(null);
-                                  startEditingRemark(unit);
-                                }}
-                                className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
-                              >
-                                Edit Unit Remark
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setOpenActionUnitId(null);
-                                  onPrintSingleUnit(unit.id);
-                                }}
-                                className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
-                              >
-                                Print Unit Report
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-
-                      {/* BOTTOM SUB-ROW: TYRE DEPTH (mm) */}
-                      <tr className="group transition-colors hover:bg-[#FCFDEA]">
-                        {ALL_POSITION_KEYS.map((pos, idx) => {
-                          const active = isPositionActive(unit.axleConfig, pos);
-                          if (!active) return null;
-
-                          const tyre = unit.tyres[pos];
-                          const severity = getTyreSeverity(tyre);
-                          const dotExpired = isDotExpired(tyre?.dotYear);
-                          const isEditing =
-                            editingCell?.field === 'depthMm' &&
-                            editingCell.unitId === unit.id &&
-                            editingCell.position === pos;
-                          const isGroupBoundary =
-                            idx === 0 ||
-                            idx === 2 ||
-                            idx === 6 ||
-                            idx === 10 ||
-                            idx === 14;
-
-                          const depthStyle =
-                            severity === 'red'
-                              ? 'text-red-600 bg-red-50/80 font-bold'
-                              : severity === 'yellow'
-                                ? 'text-amber-700 bg-amber-50/80 font-bold'
-                                : severity === 'green'
-                                  ? 'text-emerald-700 bg-emerald-50/50 font-semibold'
-                                  : 'text-slate-400';
-
-                          return (
+                            {/* Serial Number */}
                             <td
-                              key={`${unit.id}-${pos}-depth`}
                               onClick={() => {
-                                if (!isEditing) {
-                                  startEditingTyre(unit, pos, 'depthMm');
+                                if (!isEditingField('serialNumber')) {
+                                  startEditingTyre(unit, pos, 'serialNumber');
                                 }
                               }}
-                              title={`${POSITION_METADATA[pos].fullLabel} · Depth: ${formatDepth(tyre?.depthMm)} · DOT: ${tyre?.dotYear ?? 'N/A'} · Click to edit Depth (mm)`}
-                              className={`border-b border-slate-100 px-1.5 pt-1 pb-2 text-center align-top cursor-text ${
-                                isGroupBoundary
-                                  ? 'border-l border-l-slate-100'
-                                  : ''
+                              title="Click to edit Serial Number"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono text-[11px] text-slate-600 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('serialNumber') ? (
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displaySerial
+                              )}
+                            </td>
+
+                            {/* Tyre Size */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('tyreSize')) {
+                                  startEditingTyre(unit, pos, 'tyreSize');
+                                }
+                              }}
+                              title="Click to edit Tyre Size"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono text-[11px] text-slate-700 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('tyreSize') ? (
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayTyreSize
+                              )}
+                            </td>
+
+                            {/* Make */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('make')) {
+                                  startEditingTyre(unit, pos, 'make');
+                                }
+                              }}
+                              title="Click to edit Make"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center text-[11px] text-slate-800 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('make') ? (
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1.5 py-0.5 text-[11px] text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayMake
+                              )}
+                            </td>
+
+                            {/* Pattern */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('pattern')) {
+                                  startEditingTyre(unit, pos, 'pattern');
+                                }
+                              }}
+                              title="Click to edit Pattern"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono text-[11px] text-slate-700 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('pattern') ? (
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayPattern
+                              )}
+                            </td>
+
+                            {/* DOT */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('dotYear')) {
+                                  startEditingTyre(unit, pos, 'dotYear');
+                                }
+                              }}
+                              title="Click to edit DOT Year"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] cursor-text whitespace-nowrap ${
+                                dotExpired
+                                  ? 'text-red-700 font-bold'
+                                  : 'text-slate-700'
                               }`}
                             >
-                              {isEditing ? (
+                              {isEditingField('dotYear') ? (
                                 <input
                                   autoFocus
                                   type="number"
-                                  step="0.1"
-                                  min="0"
-                                  max="30"
+                                  min="2015"
+                                  max="2030"
                                   value={draftValue}
-                                  onChange={(e) => setDraftValue(e.target.value)}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
                                   onBlur={commitEdit}
                                   onKeyDown={(e) => {
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1 py-0.5 text-[11px] font-mono font-semibold text-center bg-white text-slate-900 border border-[#b5c60f] rounded-md outline-none"
+                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
                                 />
                               ) : (
-                                <span
-                                  className={`font-mono tabular-nums text-[11px] inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md whitespace-nowrap ${depthStyle}`}
-                                >
-                                  <span>{formatDepth(tyre?.depthMm)}</span>
+                                <span className="inline-flex items-center justify-center gap-1">
+                                  <span>{tyre?.dotYear ?? '—'}</span>
                                   {dotExpired && (
-                                    <span className="text-[9px] font-bold bg-red-600 text-white px-1 rounded-xs leading-tight">
+                                    <span className="px-1 py-px rounded bg-red-600 text-white text-[8px] font-extrabold leading-none">
                                       EXP
                                     </span>
                                   )}
                                 </span>
                               )}
                             </td>
-                          );
-                        })}
-                      </tr>
+
+                            {/* Mounting Date */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('mountedDate')) {
+                                  startEditingTyre(unit, pos, 'mountedDate');
+                                }
+                              }}
+                              title="Click to edit Mounting Date"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center tabular-nums text-[11px] text-slate-700 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('mountedDate') ? (
+                                <input
+                                  autoFocus
+                                  type="date"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1 py-0.5 text-[10px] bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayMountedDate
+                              )}
+                            </td>
+
+                            {/* Mounting KMS */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('mountingKms')) {
+                                  startEditingTyre(unit, pos, 'mountingKms');
+                                }
+                              }}
+                              title="Click to edit Mounting KMS"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] text-slate-700 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('mountingKms') ? (
+                                <input
+                                  autoFocus
+                                  type="number"
+                                  min="0"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayMountingKms
+                              )}
+                            </td>
+
+                            {/* Dual Tread Depth (Outer | Inner) */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('depth')) {
+                                  startEditingTyre(unit, pos, 'depth');
+                                }
+                              }}
+                              title="Click to edit Depth (e.g. 10.3 | 10.2 or 8.5)"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] font-semibold text-slate-800 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('depth') ? (
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={draftValue}
+                                  placeholder="10.3 | 10.2"
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayDepth
+                              )}
+                            </td>
+
+                            {/* Air Pressure */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('pressurePsi')) {
+                                  startEditingTyre(unit, pos, 'pressurePsi');
+                                }
+                              }}
+                              title="Click to edit Air Pressure (psi)"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] text-slate-700 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('pressurePsi') ? (
+                                <input
+                                  autoFocus
+                                  type="number"
+                                  min="0"
+                                  max="200"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : airPressure !== null &&
+                                airPressure !== undefined ? (
+                                airPressure
+                              ) : (
+                                <span className="text-slate-300">—</span>
+                              )}
+                            </td>
+
+                            {/* Last Inspection */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('lastInspectedDate')) {
+                                  startEditingTyre(
+                                    unit,
+                                    pos,
+                                    'lastInspectedDate'
+                                  );
+                                }
+                              }}
+                              title="Click to edit Last Inspection Date"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center tabular-nums text-[11px] text-slate-700 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('lastInspectedDate') ? (
+                                <input
+                                  autoFocus
+                                  type="date"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1 py-0.5 text-[10px] bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayDate
+                              )}
+                            </td>
+
+                            {/* Reading (Odometer KMS) */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('mileageKm')) {
+                                  startEditingTyre(unit, pos, 'mileageKm');
+                                }
+                              }}
+                              title="Click to edit Odometer Reading (km)"
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono tabular-nums text-[11px] text-slate-700 cursor-text whitespace-nowrap`}
+                            >
+                              {isEditingField('mileageKm') ? (
+                                <input
+                                  autoFocus
+                                  type="number"
+                                  min="0"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayReading
+                              )}
+                            </td>
+
+                            {/* Status Cell (Full Color-Coded Background Matching Reference) */}
+                            <td
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center text-[11px] whitespace-nowrap ${statusCellClass}`}
+                            >
+                              {statusLabel}
+                            </td>
+
+                            {/* Condition / Remark */}
+                            <td
+                              onClick={() => {
+                                if (!isEditingField('conditionRemark')) {
+                                  startEditingTyre(
+                                    unit,
+                                    pos,
+                                    'conditionRemark'
+                                  );
+                                }
+                              }}
+                              title="Click to edit Condition / Remark"
+                              className={`${rowBottomBorder} px-3 py-2 text-center text-[11px] text-slate-700 cursor-text`}
+                            >
+                              {isEditingField('conditionRemark') ? (
+                                <input
+                                  autoFocus
+                                  type="text"
+                                  value={draftValue}
+                                  onChange={(e) =>
+                                    setDraftValue(e.target.value)
+                                  }
+                                  onBlur={commitEdit}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') commitEdit();
+                                    if (e.key === 'Escape') cancelEdit();
+                                  }}
+                                  placeholder="Add condition or remark..."
+                                  className="w-full px-2 py-0.5 text-[11px] text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                />
+                              ) : (
+                                displayConditionRemark || (
+                                  <span className="text-slate-300">—</span>
+                                )
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </React.Fragment>
                   );
                 })

@@ -1,14 +1,39 @@
 import { FleetUnit, TyrePositionKey, TyreRecord } from '../types/fleet';
-import { detectAxleProfileFromDescription } from '../utils/tyreUtils';
+import {
+  detectAxleProfileFromDescription,
+  inferTyreMake,
+  inferTyrePattern,
+} from '../utils/tyreUtils';
 
 function t(
   punchNumber: string,
   depthMm: number,
   dotYear: number,
   condition = 'Good',
-  remark = ''
+  remark = '',
+  serialNumber = 'NIL',
+  make?: string,
+  pattern?: string,
+  depthOuterMm?: number,
+  depthInnerMm?: number
 ): TyreRecord {
-  return { punchNumber, depthMm, dotYear, condition, remark };
+  const pairBump =
+    Math.round(
+      Math.min(30, depthMm + ((punchNumber.charCodeAt(punchNumber.length - 1) % 3) * 0.1)) *
+        10
+    ) / 10;
+  return {
+    punchNumber,
+    serialNumber,
+    make: make ?? inferTyreMake(punchNumber),
+    pattern,
+    depthMm,
+    depthOuterMm: depthOuterMm ?? depthMm,
+    depthInnerMm: depthInnerMm ?? pairBump,
+    dotYear,
+    condition,
+    remark,
+  };
 }
 
 function buildUnit(
@@ -23,6 +48,18 @@ function buildUnit(
     description,
     unitNumber
   );
+  const enrichedTyres: Partial<Record<TyrePositionKey, TyreRecord>> = {};
+  (Object.keys(tyres) as TyrePositionKey[]).forEach((pos) => {
+    const rec = tyres[pos];
+    if (!rec) return;
+    enrichedTyres[pos] = {
+      ...rec,
+      make: rec.make ?? inferTyreMake(rec.punchNumber),
+      pattern: rec.pattern ?? inferTyrePattern(rec.punchNumber, category),
+      serialNumber: rec.serialNumber ?? 'NIL',
+      lastInspectedDate: rec.lastInspectedDate ?? lastInspected,
+    };
+  });
   return {
     id: unitNumber,
     unitNumber,
@@ -33,7 +70,7 @@ function buildUnit(
     odometerKm,
     odometerDate: lastInspected,
     remark,
-    tyres,
+    tyres: enrichedTyres,
   };
 }
 

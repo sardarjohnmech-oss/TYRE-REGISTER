@@ -368,6 +368,194 @@ export function getUnitAlertSummary(unit: FleetUnit): {
   return { redCount, yellowCount, overallStatus };
 }
 
+export function getRegisterLocationCode(
+  pos: TyrePositionKey,
+  axleConfig?: AxleConfig
+): string {
+  const isSingleRear =
+    axleConfig?.rearAxleCount === 1 && axleConfig?.rearAxleType === 'single';
+
+  switch (pos) {
+    case 'F_LH':
+      return 'FL1';
+    case 'F_RH':
+      return 'FR1';
+    case 'R1_LH_OUT':
+      return isSingleRear ? 'RL1' : 'R1-L1';
+    case 'R1_LH_IN':
+      return 'R1-L2';
+    case 'R1_RH_IN':
+      return 'R1-R2';
+    case 'R1_RH_OUT':
+      return isSingleRear ? 'RR1' : 'R1-R1';
+    case 'R2_LH_OUT':
+      return 'R2-L1';
+    case 'R2_LH_IN':
+      return 'R2-L2';
+    case 'R2_RH_IN':
+      return 'R2-R2';
+    case 'R2_RH_OUT':
+      return 'R2-R1';
+    case 'R3_LH_OUT':
+      return 'R3-L1';
+    case 'R3_LH_IN':
+      return 'R3-L2';
+    case 'R3_RH_IN':
+      return 'R3-R2';
+    case 'R3_RH_OUT':
+      return 'R3-R1';
+    case 'SPARE_1':
+      return 'SP1';
+    case 'SPARE_2':
+      return 'SP2';
+  }
+}
+
+export function inferTyreMake(punchNumber?: string): string {
+  const prefix = (punchNumber || '').toUpperCase().split('-')[0];
+  switch (prefix) {
+    case 'MCH':
+      return 'Michelin';
+    case 'BRG':
+      return 'Bridgestone';
+    case 'YOK':
+      return 'Yokohama';
+    case 'GYR':
+      return 'Goodyear';
+    case 'CON':
+      return 'Continental';
+    case 'DUN':
+      return 'Dunlop';
+    case 'PIR':
+      return 'Pirelli';
+    case 'APL':
+      return 'Apollo';
+    default:
+      return '—';
+  }
+}
+
+export function inferTyrePattern(
+  punchNumber?: string,
+  category?: VehicleCategory
+): string {
+  const prefix = (punchNumber || '').toUpperCase().split('-')[0];
+  if (category === 'Pickup') {
+    return prefix === 'MCH' ? 'LTX-AT2' : 'AT-001';
+  }
+  switch (prefix) {
+    case 'MCH':
+      return 'XZE2+';
+    case 'BRG':
+      return category === 'Trailer' ? 'R168' : 'M840';
+    case 'YOK':
+      return 'RY023';
+    case 'GYR':
+      return category === 'Trailer' ? 'KMAX-T' : 'RHS-II';
+    case 'CON':
+      return 'HDR2+';
+    case 'DUN':
+      return 'SP320';
+    case 'PIR':
+      return 'FG88';
+    case 'APL':
+      return 'EnduRace';
+    default:
+      return '—';
+  }
+}
+
+export function getResolvedTyreDepths(tyre?: TyreRecord): {
+  outer: number | null;
+  inner: number | null;
+} {
+  if (!tyre) return { outer: null, inner: null };
+  const outer =
+    tyre.depthOuterMm !== undefined
+      ? tyre.depthOuterMm
+      : tyre.depthMm ?? null;
+  const inner =
+    tyre.depthInnerMm !== undefined
+      ? tyre.depthInnerMm
+      : tyre.depthMm ?? null;
+  return { outer, inner };
+}
+
+export function formatDualDepth(tyre?: TyreRecord): string {
+  const { outer, inner } = getResolvedTyreDepths(tyre);
+  if (outer === null && inner === null) return '—';
+  const fmt = (val: number | null) => {
+    if (val === null || Number.isNaN(val)) return '—';
+    return val.toFixed(1).replace(/\.0$/, '');
+  };
+  return `${fmt(outer)} | ${fmt(inner)}`;
+}
+
+export function parseDualDepthInput(raw: string): {
+  depthMm: number | null;
+  depthOuterMm: number | null;
+  depthInnerMm: number | null;
+} {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { depthMm: null, depthOuterMm: null, depthInnerMm: null };
+  }
+  const clamp = (n: number) =>
+    Math.max(0, Math.min(30, Math.round(n * 10) / 10));
+
+  const parts = trimmed
+    .split(/[|/,]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (parts.length >= 2) {
+    const a = parseFloat(parts[0]);
+    const b = parseFloat(parts[1]);
+    const outer = Number.isNaN(a) ? null : clamp(a);
+    const inner = Number.isNaN(b) ? null : clamp(b);
+    const valid = [outer, inner].filter((v): v is number => v !== null);
+    const minDepth = valid.length > 0 ? Math.min(...valid) : null;
+    return {
+      depthMm: minDepth,
+      depthOuterMm: outer,
+      depthInnerMm: inner,
+    };
+  }
+
+  const single = parseFloat(parts[0]);
+  if (Number.isNaN(single)) {
+    return { depthMm: null, depthOuterMm: null, depthInnerMm: null };
+  }
+  const val = clamp(single);
+  return { depthMm: val, depthOuterMm: val, depthInnerMm: val };
+}
+
+export function inferMountedDate(lastInspectedIso?: string): string {
+  if (!lastInspectedIso) return '';
+  const parsed = new Date(`${lastInspectedIso}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return '';
+  parsed.setMonth(parsed.getMonth() - 6);
+  return parsed.toISOString().slice(0, 10);
+}
+
+export function inferMountingKms(currentKm?: number | null): number | null {
+  if (currentKm === null || currentKm === undefined || Number.isNaN(currentKm)) {
+    return null;
+  }
+  const offset = currentKm > 25000 ? 15000 : Math.floor(currentKm * 0.25);
+  return Math.max(0, currentKm - offset);
+}
+
+export function formatTableDate(isoDate?: string): string {
+  if (!isoDate) return '—';
+  const parsed = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return isoDate;
+  const day = String(parsed.getDate()).padStart(2, '0');
+  const month = parsed.toLocaleDateString('en-GB', { month: 'short' });
+  const year = parsed.getFullYear();
+  return `${day}-${month}-${year}`;
+}
+
 export function formatDepth(depthMm: number | null | undefined): string {
   if (depthMm === null || depthMm === undefined || Number.isNaN(depthMm)) {
     return '—';
@@ -394,27 +582,21 @@ export function exportFleetToCSV(units: FleetUnit[]): void {
     'Unit Number',
     'Description',
     'Category',
-    'Axle Profile',
-    'Row Type',
-    'FRONT LH',
-    'FRONT RH',
-    'REAR 1 LH-IN',
-    'REAR 1 LH-OUT',
-    'REAR 1 RH-IN',
-    'REAR 1 RH-OUT',
-    'REAR 2 LH-IN',
-    'REAR 2 LH-OUT',
-    'REAR 2 RH-IN',
-    'REAR 2 RH-OUT',
-    'REAR 3 LH-IN',
-    'REAR 3 LH-OUT',
-    'REAR 3 RH-IN',
-    'REAR 3 RH-OUT',
-    'SPARE 1',
-    'SPARE 2',
-    'Last Inspected',
-    'Odometer (km)',
-    'Remark',
+    'Location',
+    'Punch Number',
+    'Serial Number',
+    'Tyre Size',
+    'Make',
+    'Pattern',
+    'DOT',
+    'Mounting Date',
+    'Mounting KMS',
+    'Depth (Outer | Inner)',
+    'Air Pressure',
+    'Last Inspection',
+    'Reading',
+    'Status',
+    'Condition / Remark',
   ];
 
   const escapeCsv = (val: string) => {
@@ -428,42 +610,53 @@ export function exportFleetToCSV(units: FleetUnit[]): void {
   const rows: string[][] = [];
 
   for (const unit of units) {
-    const punchCells = ALL_POSITION_KEYS.map((pos) => {
-      if (!isPositionActive(unit.axleConfig, pos)) return 'N/A';
-      return unit.tyres[pos]?.punchNumber || '';
-    });
-
-    const depthCells = ALL_POSITION_KEYS.map((pos) => {
-      if (!isPositionActive(unit.axleConfig, pos)) return 'N/A';
+    const activePositions = getActivePositions(unit.axleConfig);
+    const defaultSpec = getDefaultTyreSpec(unit.category);
+    for (const pos of activePositions) {
       const tyre = unit.tyres[pos];
-      if (!tyre || tyre.depthMm === null) return '';
-      const dotTag = tyre.dotYear ? ` (DOT ${tyre.dotYear})` : '';
-      return `${formatDepth(tyre.depthMm)}${dotTag}`;
-    });
+      const severity = getTyreSeverity(tyre);
+      const statusLabel =
+        severity === 'red'
+          ? 'Critical'
+          : severity === 'yellow'
+            ? 'Warning'
+            : severity === 'green'
+              ? 'Safe'
+              : 'Empty';
+      const conditionRemark = [
+        tyre?.condition && tyre.condition !== 'Good' ? tyre.condition : '',
+        tyre?.remark || '',
+      ]
+        .filter(Boolean)
+        .join(' — ');
+      const readingKm = tyre?.mileageKm ?? unit.odometerKm;
+      const mountingKm = tyre?.mountingKms ?? inferMountingKms(readingKm);
+      const mountedDate =
+        tyre?.mountedDate ||
+        inferMountedDate(tyre?.lastInspectedDate || unit.lastInspected);
+      const airPressure = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
 
-    rows.push([
-      unit.unitNumber,
-      unit.description,
-      unit.category,
-      unit.axleConfig.profileLabel,
-      'TYRE PUNCH NUMBER',
-      ...punchCells,
-      unit.lastInspected,
-      String(unit.odometerKm),
-      unit.remark,
-    ]);
-
-    rows.push([
-      unit.unitNumber,
-      unit.description,
-      unit.category,
-      unit.axleConfig.profileLabel,
-      'TYRE DEPTH (mm)',
-      ...depthCells,
-      unit.lastInspected,
-      String(unit.odometerKm),
-      unit.remark,
-    ]);
+      rows.push([
+        unit.unitNumber,
+        unit.description,
+        unit.category,
+        getRegisterLocationCode(pos, unit.axleConfig),
+        tyre?.punchNumber || '',
+        tyre?.serialNumber || 'NIL',
+        tyre?.tyreSize || defaultSpec.tyreSize,
+        tyre?.make || inferTyreMake(tyre?.punchNumber),
+        tyre?.pattern || inferTyrePattern(tyre?.punchNumber, unit.category),
+        tyre?.dotYear ? String(tyre.dotYear) : '',
+        formatTableDate(mountedDate),
+        mountingKm !== null && mountingKm !== undefined ? String(mountingKm) : '',
+        formatDualDepth(tyre),
+        airPressure !== null && airPressure !== undefined ? String(airPressure) : '',
+        formatTableDate(tyre?.lastInspectedDate || unit.lastInspected),
+        readingKm !== null && readingKm !== undefined ? String(readingKm) : '',
+        statusLabel,
+        conditionRemark || tyre?.condition || '',
+      ]);
+    }
   }
 
   const csvContent = [

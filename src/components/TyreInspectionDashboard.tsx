@@ -14,9 +14,11 @@ import {
   formatDisplayDate,
   getActivePositions,
   getDefaultTyreSpec,
+  getRegisterLocationCode,
   getTyreSeverity,
   getUnitAlertSummary,
   getUnitNotifications,
+  inferTyreMake,
   isDotExpired,
   POSITION_METADATA,
 } from '../utils/tyreUtils';
@@ -270,7 +272,8 @@ export const TyreInspectionDashboard: React.FC<
     const palette =
       severity === 'red'
         ? {
-            halo: 'bg-red-500/20 ring-1 ring-red-400/40 tyre-blink-red',
+            blinkClass: 'tyre-blink-red',
+            dotClass: 'bg-red-600 tyre-blink-red',
             edge: '#4A1518',
             mid: '#7A252A',
             crown: '#9E373D',
@@ -278,7 +281,8 @@ export const TyreInspectionDashboard: React.FC<
           }
         : severity === 'yellow'
           ? {
-              halo: 'bg-amber-400/22 ring-1 ring-amber-400/40 tyre-blink-yellow',
+              blinkClass: 'tyre-blink-yellow',
+              dotClass: 'bg-amber-500 tyre-blink-yellow',
               edge: '#4E3C14',
               mid: '#7D6328',
               crown: '#A4853A',
@@ -286,14 +290,16 @@ export const TyreInspectionDashboard: React.FC<
             }
           : severity === 'green'
             ? {
-                halo: 'bg-emerald-500/14 ring-1 ring-emerald-400/30',
+                blinkClass: '',
+                dotClass: 'bg-emerald-600',
                 edge: '#163325',
                 mid: '#28553F',
                 crown: '#3B7458',
                 groove: '#0C1E15',
               }
             : {
-                halo: 'bg-slate-200/45 ring-1 ring-slate-300/60',
+                blinkClass: '',
+                dotClass: 'bg-slate-300',
                 edge: '#27303F',
                 mid: '#475569',
                 crown: '#64748B',
@@ -308,21 +314,21 @@ export const TyreInspectionDashboard: React.FC<
         type="button"
         onClick={() => onInspectTyre(pos)}
         title={`${POSITION_METADATA[pos].fullLabel} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)} · DOT: ${tyre?.dotYear || 'N/A'}`}
-        className={`group relative p-[3px] rounded-[15px] flex flex-col items-center justify-center transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 ${
-          isEditingThis ? 'ring-4 ring-[#E7F53D]' : ''
+        className={`group relative flex flex-col items-center justify-center transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 rounded-[14px] ${
+          isEditingThis ? 'ring-2 ring-[#E7F53D] ring-offset-2' : ''
         }`}
       >
-        {/* Blinking / Glowing Outer Condition Halo */}
+        {/* Clean Condition Color Indicator Above Tyre (No Background Shading Shape) */}
         <span
           aria-hidden="true"
-          className={`absolute inset-0 rounded-[15px] pointer-events-none ${palette.halo}`}
+          className={`w-5 h-1.5 rounded-full mb-1.5 ${palette.dotClass}`}
         />
 
         {/* Realistic Treaded Tyre SVG */}
         <div className="relative w-[41px] h-[80px] sm:w-[46px] sm:h-[90px] flex items-center justify-center">
           <svg
             viewBox="0 0 64 120"
-            className="w-full h-full drop-shadow-[0_3px_5px_rgba(0,0,0,0.35)]"
+            className={`w-full h-full drop-shadow-[0_3px_5px_rgba(0,0,0,0.3)] ${palette.blinkClass}`}
             aria-hidden="true"
           >
             <defs>
@@ -444,14 +450,21 @@ export const TyreInspectionDashboard: React.FC<
     const severity = getTyreSeverity(tyre);
     const expired = isDotExpired(tyre?.dotYear);
 
-    const haloClass =
+    const blinkClass =
       severity === 'red'
-        ? 'bg-red-500/20 ring-1 ring-red-400/40 tyre-blink-red'
+        ? 'tyre-blink-red'
         : severity === 'yellow'
-          ? 'bg-amber-400/22 ring-1 ring-amber-400/40 tyre-blink-yellow'
+          ? 'tyre-blink-yellow'
+          : '';
+
+    const dotClass =
+      severity === 'red'
+        ? 'bg-red-600 tyre-blink-red'
+        : severity === 'yellow'
+          ? 'bg-amber-500 tyre-blink-yellow'
           : severity === 'green'
-            ? 'bg-emerald-500/14 ring-1 ring-emerald-400/30'
-            : 'bg-slate-200/45 ring-1 ring-slate-300/60';
+            ? 'bg-emerald-600'
+            : 'bg-slate-300';
 
     const rubberTint =
       severity === 'red'
@@ -468,17 +481,18 @@ export const TyreInspectionDashboard: React.FC<
         type="button"
         onClick={() => onInspectTyre(pos)}
         title={`${POSITION_METADATA[pos].fullLabel} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)}`}
-        className="relative p-[3px] rounded-full flex items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+        className="relative flex flex-col items-center justify-center transition-transform duration-150 hover:scale-105 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 rounded-full"
       >
+        {/* Clean Condition Color Indicator Above Spare Tyre */}
         <span
           aria-hidden="true"
-          className={`absolute inset-0 rounded-full pointer-events-none ${haloClass}`}
+          className={`w-5 h-1.5 rounded-full mb-1.5 ${dotClass}`}
         />
 
         <div className="relative w-14 h-14 flex items-center justify-center">
           <svg
             viewBox="0 0 80 80"
-            className="w-full h-full drop-shadow-[0_3px_5px_rgba(0,0,0,0.3)]"
+            className={`w-full h-full drop-shadow-[0_3px_5px_rgba(0,0,0,0.3)] ${blinkClass}`}
             aria-hidden="true"
           >
             <circle cx="40" cy="40" r="37" fill={rubberTint} />
@@ -697,19 +711,19 @@ export const TyreInspectionDashboard: React.FC<
                   key={axle.hub}
                   className="w-full max-w-sm flex items-center justify-between gap-1"
                 >
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex items-center gap-2">
                     {renderTyreButton(axle.lhOut, 'L1')}
                     {axleConfig.rearAxleType === 'dual' &&
                       renderTyreButton(axle.lhIn, 'L2')}
                   </div>
-                  <div className="flex-1 flex items-center">
+                  <div className="flex-1 flex items-center pt-3">
                     <div className="h-[5px] flex-1 bg-slate-500" />
                     <div className="w-10 h-10 rounded-full bg-slate-500 shadow-xs flex items-center justify-center font-extrabold text-xs text-white shrink-0">
                       {axle.hub}
                     </div>
                     <div className="h-[5px] flex-1 bg-slate-500" />
                   </div>
-                  <div className="flex items-center gap-0.5">
+                  <div className="flex items-center gap-2">
                     {axleConfig.rearAxleType === 'dual' &&
                       renderTyreButton(axle.rhIn, 'R2')}
                     {renderTyreButton(axle.rhOut, 'R1')}
@@ -959,128 +973,94 @@ export const TyreInspectionDashboard: React.FC<
               </p>
             </div>
           ) : (
-            <div className="relative pl-1 sm:pl-2">
-              {/* Continuous Vertical Flowchart Spine */}
-              {displayedPositions.length > 1 && (
-                <div
-                  aria-hidden="true"
-                  className="absolute top-10 bottom-10 left-[99px] sm:left-[123px] w-[2px] bg-slate-200"
-                />
-              )}
+            <div className="space-y-4">
+              {displayedPositions.map((pos) => {
+                const tyre = selectedUnit.tyres[pos];
+                const meta = POSITION_METADATA[pos];
+                const severity = getTyreSeverity(tyre);
+                const expired = isDotExpired(tyre?.dotYear);
+                const isEditing = editingCardPos === pos;
+                const posCode = getRegisterLocationCode(pos, axleConfig);
+                const displayMake =
+                  tyre?.make || inferTyreMake(tyre?.punchNumber);
 
-              <div className="space-y-3.5">
-                {displayedPositions.map((pos) => {
-                  const tyre = selectedUnit.tyres[pos];
-                  const meta = POSITION_METADATA[pos];
-                  const severity = getTyreSeverity(tyre);
-                  const expired = isDotExpired(tyre?.dotYear);
-                  const isEditing = editingCardPos === pos;
-                  const posCode = getCardPositionCode(pos);
+                const rightBarClass =
+                  severity === 'red'
+                    ? 'bg-red-600'
+                    : severity === 'yellow'
+                      ? 'bg-amber-500'
+                      : severity === 'green'
+                        ? 'bg-emerald-600'
+                        : 'bg-slate-300';
 
-                  const accentTextClass =
-                    severity === 'red'
-                      ? 'text-red-600'
-                      : severity === 'yellow'
-                        ? 'text-amber-600'
-                        : severity === 'green'
-                          ? 'text-emerald-600'
-                          : 'text-slate-400';
+                const circleBorderClass =
+                  severity === 'red'
+                    ? 'border-red-600'
+                    : severity === 'yellow'
+                      ? 'border-amber-500'
+                      : severity === 'green'
+                        ? 'border-emerald-600'
+                        : 'border-slate-300';
 
-                  const rightBarClass =
-                    severity === 'red'
-                      ? 'bg-red-500'
-                      : severity === 'yellow'
-                        ? 'bg-amber-400'
-                        : severity === 'green'
-                          ? 'bg-emerald-500'
-                          : 'bg-slate-300';
+                const statusPillClass =
+                  severity === 'red'
+                    ? 'bg-red-50 text-red-700 border border-red-200'
+                    : severity === 'yellow'
+                      ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                      : severity === 'green'
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-slate-100 text-slate-600 border border-slate-200';
 
-                  const nodeRingClass =
-                    severity === 'red'
-                      ? 'ring-2 ring-red-200 text-red-600'
-                      : severity === 'yellow'
-                        ? 'ring-2 ring-amber-200 text-amber-600'
-                        : severity === 'green'
-                          ? 'ring-2 ring-emerald-200 text-emerald-600'
-                          : 'ring-2 ring-slate-200 text-slate-400';
+                const statusText =
+                  severity === 'red'
+                    ? 'CRITICAL'
+                    : severity === 'yellow'
+                      ? 'WARNING'
+                      : severity === 'green'
+                        ? 'SAFE'
+                        : 'EMPTY';
 
-                  const statusPillClass =
-                    severity === 'red'
-                      ? 'bg-red-50 text-red-700 border border-red-200'
-                      : severity === 'yellow'
-                        ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                        : severity === 'green'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-slate-100 text-slate-600 border border-slate-200';
+                const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
+                const displayPsi = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+                const displayDate =
+                  tyre?.lastInspectedDate || selectedUnit.lastInspected;
+                const displayMileage =
+                  tyre?.mileageKm ?? selectedUnit.odometerKm;
 
-                  const statusText =
-                    severity === 'red'
-                      ? 'CRITICAL'
-                      : severity === 'yellow'
-                        ? 'WARNING'
-                        : severity === 'green'
-                          ? 'SAFE'
-                          : 'EMPTY';
-
-                  const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
-                  const displayPsi =
-                    tyre?.pressurePsi ?? defaultSpec.pressurePsi;
-                  const displayDate =
-                    tyre?.lastInspectedDate || selectedUnit.lastInspected;
-                  const displayMileage =
-                    tyre?.mileageKm ?? selectedUnit.odometerKm;
-
-                  return (
-                    <div
-                      key={pos}
-                      className="relative flex items-center"
+                return (
+                  <div key={pos} className="relative flex items-center pl-1">
+                    {/* Overlapping Bold Status-Ringed Location Circle */}
+                    <button
+                      type="button"
+                      onClick={() => onInspectTyre(pos)}
+                      title={`Inspect ${posCode} (${meta.fullLabel})`}
+                      className={`relative z-10 w-[70px] h-[70px] sm:w-[76px] sm:h-[76px] -mr-[34px] sm:-mr-[36px] rounded-full bg-white border-[6px] ${circleBorderClass} shadow-[0_6px_16px_-4px_rgba(15,23,42,0.22)] flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer`}
                     >
-                      {/* Left Infographic Step Label (Position Code + Axle Subtext) */}
-                      <div className="w-[74px] sm:w-[92px] pr-2.5 sm:pr-3 text-right shrink-0">
-                        <div
-                          className={`text-lg sm:text-xl font-extrabold font-mono leading-none tracking-tight ${accentTextClass}`}
-                        >
-                          {posCode}
-                        </div>
-                        <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500 mt-1 leading-tight">
-                          {meta.matrixGroup}
-                        </div>
-                        <div className="text-[9px] font-semibold text-slate-400 leading-tight">
-                          {meta.matrixCol}
-                        </div>
-                      </div>
-
-                      {/* Center Circular Medallion Node overlapping the white card */}
-                      <button
-                        type="button"
-                        onClick={() => onInspectTyre(pos)}
-                        title={`Inspect ${posCode} (${meta.fullLabel})`}
-                        className={`relative z-10 w-11 h-11 sm:w-12 sm:h-12 -mr-5 sm:-mr-6 rounded-full bg-white shadow-[0_6px_16px_-3px_rgba(15,23,42,0.16)] border border-slate-100 flex items-center justify-center shrink-0 transition-transform duration-150 hover:scale-105 cursor-pointer ${nodeRingClass}`}
+                      <span
+                        className={`font-extrabold text-slate-950 tracking-tight leading-none font-mono ${
+                          posCode.length > 4
+                            ? 'text-xs sm:text-sm'
+                            : 'text-base sm:text-lg'
+                        }`}
                       >
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="w-5 h-5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.9"
-                          aria-hidden="true"
-                        >
-                          <circle cx="12" cy="12" r="9" />
-                          <circle cx="12" cy="12" r="3.2" />
-                          <path d="M12 3v5.8M12 15.2V21M3 12h5.8M15.2 12H21" strokeLinecap="round" />
-                        </svg>
-                      </button>
+                        {posCode}
+                      </span>
+                    </button>
 
-                      {/* Right Flowchart Card Body + Signature Right-Edge Status Bar */}
-                      <div className="flex-1 min-w-0 bg-white rounded-xl border border-slate-200/90 shadow-[0_6px_18px_-6px_rgba(72,84,12,0.14)] overflow-hidden flex items-stretch">
-                        <div className="flex-1 min-w-0 pl-8 sm:pl-9 pr-3.5 sm:pr-4 py-3.5">
-                          {!isEditing ? (
-                            <div className="flex flex-col gap-2.5">
-                              {/* Top Content Row */}
-                              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                                {/* Specs: Size, Punch #, DOT, Depth, Pressure */}
-                                <div className="flex-1 min-w-0 space-y-2">
-                                  <div className="flex flex-wrap items-center gap-2">
+                    {/* Rounded White Card Body + Thick Right-Edge Status Bar */}
+                    <div className="flex-1 min-w-0 bg-white rounded-[28px] border border-slate-200/90 shadow-[0_8px_22px_-8px_rgba(15,23,42,0.16)] overflow-hidden flex items-stretch">
+                      <div className="flex-1 min-w-0 pl-12 sm:pl-14 pr-4 sm:pr-5 py-4">
+                        {!isEditing ? (
+                          <div className="flex flex-col gap-2.5">
+                            {/* Top Content Row */}
+                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                              {/* Specs: Make, Size, Status, Punch #, DOT, 4-Column Row */}
+                              <div className="flex-1 min-w-0 space-y-2">
+                                <div>
+                                  <div className="text-sm sm:text-[15px] font-extrabold text-slate-950 leading-tight">
+                                    {displayMake}
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
                                     <span className="text-xs font-extrabold text-slate-900">
                                       {displaySize}
                                     </span>
@@ -1095,15 +1075,16 @@ export const TyreInspectionDashboard: React.FC<
                                       </span>
                                     )}
                                   </div>
+                                </div>
 
-                                  <div className="text-xs font-mono text-slate-700 flex flex-wrap items-center gap-1.5">
-                                    <span className="font-bold text-slate-900">
-                                      {tyre?.punchNumber || 'No Punch #'}
-                                    </span>
-                                    <span className="text-slate-400">
-                                      (DOT {tyre?.dotYear ?? '—'})
-                                    </span>
-                                  </div>
+                                <div className="text-xs font-mono text-slate-700 flex flex-wrap items-center gap-1.5">
+                                  <span className="font-bold text-slate-900">
+                                    {tyre?.punchNumber || 'No Punch #'}
+                                  </span>
+                                  <span className="text-slate-400">
+                                    (DOT {tyre?.dotYear ?? '—'})
+                                  </span>
+                                </div>
 
                                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5">
                                     <div>
@@ -1407,19 +1388,18 @@ export const TyreInspectionDashboard: React.FC<
                           )}
                         </div>
 
-                        {/* Signature Right-Edge Status Bar */}
+                        {/* Thick Right-Edge Status Bar */}
                         <div
                           aria-hidden="true"
-                          className={`w-2 sm:w-2.5 shrink-0 ${rightBarClass}`}
+                          className={`w-4 sm:w-5 shrink-0 ${rightBarClass}`}
                         />
                       </div>
                     </div>
                   );
                 })}
               </div>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
       </div>
     </div>
   );

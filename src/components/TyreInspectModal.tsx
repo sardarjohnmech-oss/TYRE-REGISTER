@@ -72,13 +72,28 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
     pressureStr.trim() === '' ? null : parseInt(pressureStr, 10);
   const parsedDot = dotYearStr.trim() === '' ? null : parseInt(dotYearStr, 10);
 
+  const parsedDepthValue =
+    parsedDepth !== null && !Number.isNaN(parsedDepth)
+      ? Math.max(0, Math.min(30, Math.round(parsedDepth * 10) / 10))
+      : null;
+
   const previewRecord: TyreRecord = {
     punchNumber: punchNumber.trim().toUpperCase(),
+    serialNumber: existing?.serialNumber ?? 'NIL',
+    make: existing?.make,
+    pattern: existing?.pattern,
     tyreSize: tyreSize.trim().toUpperCase() || defaultSpec.tyreSize,
-    depthMm:
-      parsedDepth !== null && !Number.isNaN(parsedDepth)
-        ? Math.max(0, Math.min(30, Math.round(parsedDepth * 10) / 10))
-        : null,
+    depthMm: parsedDepthValue,
+    depthOuterMm:
+      existing?.depthMm === parsedDepthValue &&
+      existing?.depthOuterMm !== undefined
+        ? existing.depthOuterMm
+        : parsedDepthValue,
+    depthInnerMm:
+      existing?.depthMm === parsedDepthValue &&
+      existing?.depthInnerMm !== undefined
+        ? existing.depthInnerMm
+        : parsedDepthValue,
     pressurePsi:
       parsedPressure !== null && !Number.isNaN(parsedPressure)
         ? Math.max(0, Math.min(200, parsedPressure))
@@ -87,6 +102,8 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
       parsedDot !== null && !Number.isNaN(parsedDot) ? parsedDot : null,
     condition: condition.trim() || 'Good',
     remark: remark.trim(),
+    mountedDate: existing?.mountedDate,
+    mountingKms: existing?.mountingKms,
     lastInspectedDate: existing?.lastInspectedDate ?? unit.lastInspected,
     mileageKm: existing?.mileageKm ?? unit.odometerKm,
   };

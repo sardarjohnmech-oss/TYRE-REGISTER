@@ -1,15 +1,21 @@
 import React from 'react';
 import { FleetUnit } from '../types/fleet';
 import {
-  ALL_POSITION_KEYS,
   formatDepth,
   formatDisplayDate,
+  formatDualDepth,
+  formatTableDate,
   getActivePositions,
+  getDefaultTyreSpec,
+  getRegisterLocationCode,
   getTyreSeverity,
   getUnitAlertSummary,
   getUnitNotifications,
+  inferMountedDate,
+  inferMountingKms,
+  inferTyreMake,
+  inferTyrePattern,
   isDotExpired,
-  isPositionActive,
   POSITION_METADATA,
 } from '../utils/tyreUtils';
 
@@ -61,21 +67,24 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
 
         <table className="w-full border-collapse text-xs mb-5">
           <thead>
-            <tr className="bg-amber-300">
-              <th className="border border-slate-500 px-2 py-1.5 text-left">
-                Axle / Position
-              </th>
+            <tr className="bg-[#E7F53D]">
               <th className="border border-slate-500 px-2 py-1.5 text-center">
-                Code
+                Location
               </th>
               <th className="border border-slate-500 px-2 py-1.5 text-center">
                 Punch Number
               </th>
               <th className="border border-slate-500 px-2 py-1.5 text-center">
-                Tread Depth
+                Serial
               </th>
               <th className="border border-slate-500 px-2 py-1.5 text-center">
-                DOT Year
+                Make / Pattern
+              </th>
+              <th className="border border-slate-500 px-2 py-1.5 text-center">
+                DOT
+              </th>
+              <th className="border border-slate-500 px-2 py-1.5 text-center">
+                Depth
               </th>
               <th className="border border-slate-500 px-2 py-1.5 text-center">
                 Status
@@ -94,24 +103,32 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
 
               return (
                 <tr key={pos}>
-                  <td className="border border-slate-400 px-2 py-1.5 font-medium">
-                    {meta.matrixGroup} · {meta.matrixCol}
-                  </td>
-                  <td className="border border-slate-400 px-2 py-1.5 text-center font-mono">
-                    {meta.shortAlertCode}
+                  <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-semibold">
+                    {getRegisterLocationCode(pos, selectedUnit.axleConfig)}
+                    <div className="text-[9px] font-sans text-slate-500 font-normal">
+                      {meta.matrixGroup}
+                    </div>
                   </td>
                   <td className="border border-slate-400 px-2 py-1.5 text-center font-mono font-semibold">
                     {tyre?.punchNumber || '—'}
                   </td>
                   <td className="border border-slate-400 px-2 py-1.5 text-center font-mono">
-                    {formatDepth(tyre?.depthMm)}
+                    {tyre?.serialNumber || 'NIL'}
+                  </td>
+                  <td className="border border-slate-400 px-2 py-1.5 text-center">
+                    {tyre?.make || inferTyreMake(tyre?.punchNumber)} ·{' '}
+                    {tyre?.pattern ||
+                      inferTyrePattern(tyre?.punchNumber, selectedUnit.category)}
                   </td>
                   <td className="border border-slate-400 px-2 py-1.5 text-center font-mono">
                     {tyre?.dotYear ?? '—'}
                     {expired ? ' (EXP)' : ''}
                   </td>
+                  <td className="border border-slate-400 px-2 py-1.5 text-center font-mono">
+                    {formatDualDepth(tyre)} ({formatDepth(tyre?.depthMm)})
+                  </td>
                   <td
-                    className={`border border-slate-400 px-2 py-1.5 text-center font-bold uppercase ${
+                    className={`border border-slate-400 px-2 py-1.5 text-center font-bold ${
                       severity === 'red'
                         ? 'bg-red-100 text-red-800'
                         : severity === 'yellow'
@@ -120,12 +137,12 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                     }`}
                   >
                     {severity === 'red'
-                      ? 'CRITICAL'
+                      ? 'Critical'
                       : severity === 'yellow'
-                        ? 'WARNING'
+                        ? 'Warning'
                         : severity === 'green'
-                          ? 'SAFE'
-                          : 'N/A'}
+                          ? 'Safe'
+                          : '—'}
                   </td>
                   <td className="border border-slate-400 px-2 py-1.5">
                     {[tyre?.condition, tyre?.remark].filter(Boolean).join(' — ') ||
@@ -160,7 +177,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
     );
   }
 
-  // Matrix Print View
+  // Register Print View (17-Column Vertical Layout)
   return (
     <div className="hidden print:block p-2 text-slate-900 bg-white">
       <div className="flex items-center justify-between mb-2">
@@ -171,126 +188,181 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
           Printed: {new Date().toLocaleDateString('en-GB')}
         </span>
       </div>
-      <table className="w-full border-collapse text-[9px]">
+      <table className="w-full border-collapse text-[8px]">
         <thead>
-          <tr>
-            <th
-              rowSpan={2}
-              className="border border-slate-600 bg-amber-300 px-1 py-1"
-            >
-              Unit
+          <tr className="bg-[#E7F53D]">
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Unit Number
             </th>
-            <th
-              rowSpan={2}
-              className="border border-slate-600 bg-amber-300 px-1 py-1"
-            >
+            <th className="border border-slate-600 px-1 py-1 text-center">
               Description
             </th>
-            <th
-              colSpan={2}
-              className="border border-slate-600 bg-amber-400 px-1 py-0.5"
-            >
-              FRONT
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Location
             </th>
-            <th
-              colSpan={4}
-              className="border border-slate-600 bg-amber-400 px-1 py-0.5"
-            >
-              REAR AXLE - 1
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Punch Number
             </th>
-            <th
-              colSpan={4}
-              className="border border-slate-600 bg-amber-400 px-1 py-0.5"
-            >
-              REAR AXLE - 2
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Serial Number
             </th>
-            <th
-              colSpan={4}
-              className="border border-slate-600 bg-amber-400 px-1 py-0.5"
-            >
-              REAR AXLE - 3
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Tyre Size
             </th>
-            <th
-              colSpan={2}
-              className="border border-slate-600 bg-amber-400 px-1 py-0.5"
-            >
-              SPARE
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Make
             </th>
-            <th
-              rowSpan={2}
-              className="border border-slate-600 bg-slate-200 px-1 py-1"
-            >
-              Remark
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Pattern
             </th>
-          </tr>
-          <tr className="bg-amber-200">
-            {ALL_POSITION_KEYS.map((pos) => (
-              <th key={pos} className="border border-slate-600 px-0.5 py-0.5">
-                {POSITION_METADATA[pos].matrixCol}
-              </th>
-            ))}
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              DOT
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Mounting Date
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Mounting KMS
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Depth
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Air Pressure
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Last Inspection
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Reading
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Status
+            </th>
+            <th className="border border-slate-600 px-1 py-1 text-center">
+              Condition / Remark
+            </th>
           </tr>
         </thead>
         <tbody>
-          {units.map((u) => (
-            <React.Fragment key={u.id}>
-              <tr>
-                <td
-                  rowSpan={2}
-                  className="border border-slate-500 bg-amber-50 px-1 py-0.5 font-bold font-mono text-center"
-                >
-                  {u.unitNumber}
-                </td>
-                <td
-                  rowSpan={2}
-                  className="border border-slate-500 bg-amber-50 px-1 py-0.5 font-semibold"
-                >
-                  {u.description}
-                </td>
-                {ALL_POSITION_KEYS.map((pos) =>
-                  isPositionActive(u.axleConfig, pos) ? (
-                    <td
-                      key={`${u.id}-${pos}-p`}
-                      className="border-x border-t border-slate-500 px-0.5 py-0.5 text-center font-mono"
-                    >
-                      {u.tyres[pos]?.punchNumber || '—'}
-                    </td>
-                  ) : (
-                    <td
-                      key={`${u.id}-${pos}-p`}
-                      rowSpan={2}
-                      className="border border-slate-400 bg-slate-100 text-center text-slate-400"
-                    >
-                      N/A
-                    </td>
-                  )
-                )}
-                <td rowSpan={2} className="border border-slate-500 px-1 py-0.5">
-                  {u.remark}
-                </td>
-              </tr>
-              <tr>
-                {ALL_POSITION_KEYS.map((pos) => {
-                  if (!isPositionActive(u.axleConfig, pos)) return null;
-                  const sev = getTyreSeverity(u.tyres[pos]);
+          {units.map((u) => {
+            const activePositions = getActivePositions(u.axleConfig);
+            const defaultSpec = getDefaultTyreSpec(u.category);
+            return (
+              <React.Fragment key={u.id}>
+                {activePositions.map((pos, idx) => {
+                  const tyre = u.tyres[pos];
+                  const sev = getTyreSeverity(tyre);
+                  const expired = isDotExpired(tyre?.dotYear);
+                  const readingKm = tyre?.mileageKm ?? u.odometerKm;
+                  const mountingKm =
+                    tyre?.mountingKms ?? inferMountingKms(readingKm);
+                  const mountedDate =
+                    tyre?.mountedDate ||
+                    inferMountedDate(
+                      tyre?.lastInspectedDate || u.lastInspected
+                    );
+                  const airPressure =
+                    tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+
                   return (
-                    <td
-                      key={`${u.id}-${pos}-d`}
-                      className={`border-x border-b border-slate-500 px-0.5 py-0.5 text-center font-mono font-bold ${
-                        sev === 'red'
-                          ? 'bg-red-100 text-red-800'
+                    <tr key={`${u.id}-${pos}`}>
+                      {idx === 0 && (
+                        <>
+                          <td
+                            rowSpan={activePositions.length}
+                            className="border border-slate-500 px-1 py-0.5 font-bold font-mono text-center align-middle"
+                          >
+                            {u.unitNumber}
+                          </td>
+                          <td
+                            rowSpan={activePositions.length}
+                            className="border border-slate-500 px-1 py-0.5 font-semibold text-center align-middle"
+                          >
+                            {u.description}
+                          </td>
+                        </>
+                      )}
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono font-semibold">
+                        {getRegisterLocationCode(pos, u.axleConfig)}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {tyre?.punchNumber || '—'}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {tyre?.serialNumber || 'NIL'}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {tyre?.tyreSize || defaultSpec.tyreSize}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center">
+                        {tyre?.make || inferTyreMake(tyre?.punchNumber)}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {tyre?.pattern ||
+                          inferTyrePattern(tyre?.punchNumber, u.category)}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {tyre?.dotYear ?? '—'}
+                        {expired ? ' (EXP)' : ''}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">
+                        {formatTableDate(mountedDate)}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {mountingKm !== null && mountingKm !== undefined
+                          ? mountingKm.toLocaleString()
+                          : '—'}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {formatDualDepth(tyre)}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {airPressure !== null && airPressure !== undefined
+                          ? airPressure
+                          : '—'}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center whitespace-nowrap">
+                        {formatTableDate(
+                          tyre?.lastInspectedDate || u.lastInspected
+                        )}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center font-mono">
+                        {readingKm !== null && readingKm !== undefined
+                          ? readingKm.toLocaleString()
+                          : '—'}
+                      </td>
+                      <td
+                        className={`border border-slate-400 px-1 py-0.5 text-center font-bold ${
+                          sev === 'red'
+                            ? 'bg-red-100 text-red-800'
+                            : sev === 'yellow'
+                              ? 'bg-amber-100 text-amber-800'
+                              : sev === 'green'
+                                ? 'bg-emerald-50 text-emerald-800'
+                                : ''
+                        }`}
+                      >
+                        {sev === 'red'
+                          ? 'Critical'
                           : sev === 'yellow'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-emerald-50 text-emerald-800'
-                      }`}
-                    >
-                      {formatDepth(u.tyres[pos]?.depthMm)}
-                    </td>
+                            ? 'Warning'
+                            : sev === 'green'
+                              ? 'Safe'
+                              : '—'}
+                      </td>
+                      <td className="border border-slate-400 px-1 py-0.5 text-center">
+                        {tyre?.remark ||
+                          (tyre?.condition && tyre.condition !== 'Good'
+                            ? tyre.condition
+                            : '')}
+                      </td>
+                    </tr>
                   );
                 })}
-              </tr>
-            </React.Fragment>
-          ))}
+              </React.Fragment>
+            );
+          })}
         </tbody>
       </table>
     </div>
