@@ -1,6 +1,11 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { FleetUnit, TyrePositionKey } from '../types/fleet';
+import {
+  FleetUnit,
+  MountingLogRow,
+  NewTyreReceiptRow,
+  TyrePositionKey,
+} from '../types/fleet';
 import {
   formatDepth,
   formatDisplayDate,
@@ -22,10 +27,12 @@ import {
 import { PrintOrientation } from './PrintMenuButton';
 
 interface PrintViewsProps {
-  mode: 'matrix' | 'unit';
+  mode: 'matrix' | 'unit' | 'inventory' | 'mounting';
   orientation: PrintOrientation;
   units: FleetUnit[];
   selectedUnit: FleetUnit;
+  inventoryRows: NewTyreReceiptRow[];
+  mountingRows: MountingLogRow[];
 }
 
 export const PrintViews: React.FC<PrintViewsProps> = ({
@@ -33,6 +40,8 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
   orientation,
   units,
   selectedUnit,
+  inventoryRows,
+  mountingRows,
 }) => {
   const pageStyle = (
     <style>{`@media print { @page { size: ${orientation}; margin: 7mm; } }`}</style>
@@ -306,7 +315,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
         <div className="flex flex-col items-center space-y-2.5">
           {axleConfig.hasFrontAxle && (
             <div className="w-full flex items-center gap-1.5">
-              <span className="w-5 h-5 rounded-full bg-slate-900 text-[#E7F53D] text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-2">
+              <span className="w-4 text-slate-900 text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-2 tabular-nums">
                 1
               </span>
               <div className="flex-1 flex items-center justify-between gap-1">
@@ -324,7 +333,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
 
           {rearAxles.map((axle) => (
             <div key={axle.key} className="w-full flex items-center gap-1.5">
-              <span className="w-5 h-5 rounded-full bg-slate-900 text-[#E7F53D] text-[10px] font-extrabold flex items-center justify-center shrink-0 mt-2">
+              <span className="w-4 text-slate-900 text-[11px] font-extrabold flex items-center justify-center shrink-0 mt-2 tabular-nums">
                 {axle.serialNum}
               </span>
               <div className="flex-1 flex items-center justify-between gap-1">
@@ -747,6 +756,260 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
             <div className="col-span-7">{flowSection}</div>
           </div>
         )}
+      </div>
+    );
+  }
+
+  // Report "A" Print View — New Tyre Receipt (Inventory Input "A" Report)
+  if (mode === 'inventory') {
+    const isPortrait = orientation === 'portrait';
+    const cellPad = isPortrait ? 'px-1 py-0.5' : 'px-1.5 py-1';
+    const headPad = isPortrait ? 'px-1 py-1' : 'px-1.5 py-1.5';
+
+    return (
+      <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+        {pageStyle}
+        <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+          <div className="flex items-center gap-2.5">
+            <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+              REPORT &ldquo;A&rdquo;
+            </div>
+            <div>
+              <h1 className="text-[11px] font-extrabold text-slate-900 leading-tight uppercase tracking-wide">
+                New Tyre Receipt (Inventory Input &ldquo;A&rdquo; Report)
+              </h1>
+              <div className="text-[8.5px] text-slate-500 font-medium leading-tight">
+                {inventoryRows.length} entries ·{' '}
+                {isPortrait ? 'Portrait View' : 'Landscape View'}
+              </div>
+            </div>
+          </div>
+          <span className="text-[8.5px] font-medium text-slate-500">
+            Printed {new Date().toLocaleDateString('en-GB')}
+          </span>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+          <table
+            className={`w-full border-collapse text-slate-800 ${
+              isPortrait ? 'text-[6.2px]' : 'text-[8px]'
+            }`}
+          >
+            <thead className="[display:table-header-group]">
+              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+                {[
+                  'Sr No',
+                  'Branch Plant',
+                  'Receipt Date',
+                  'Part No (3rd Item #)',
+                  'DOT',
+                  'STS Punch no',
+                  'Manufacturer',
+                  'Mfg Serial No',
+                  'Tyre Size',
+                  'Tyre Pattern',
+                  'Unit Cost',
+                  'Original Tread Depth',
+                  'Remarks (If any)',
+                ].map((label, i, arr) => (
+                  <th
+                    key={label}
+                    className={`${i < arr.length - 1 ? 'border-r border-slate-400/50' : ''} ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {inventoryRows.map((row) => (
+                <tr key={row.id} className="bg-white break-inside-avoid">
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-bold`}>
+                    {row.srNo}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                    {row.branchPlant || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
+                    {formatTableDate(row.receiptDate)}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                    {row.partNo || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.dot || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
+                    <span className="font-mono font-extrabold text-slate-950 bg-[#E7F53D]/45 px-1.5 py-0.5 rounded inline-block">
+                      {row.stsPunchNo || '—'}
+                    </span>
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-semibold whitespace-nowrap`}>
+                    {row.manufacturer || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.mfgSerialNo || ''}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.tyreSize || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.tyrePattern || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.unitCost || ''}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.originalTreadDepth || ''}
+                  </td>
+                  <td className={`border-b border-slate-200 ${cellPad} text-center text-slate-600`}>
+                    {row.remarks || ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  // Report "B" Print View — Tyre Mounting & Demounting "B" Report
+  if (mode === 'mounting') {
+    const isPortrait = orientation === 'portrait';
+    const cellPad = isPortrait ? 'px-1 py-0.5' : 'px-1.5 py-1';
+    const headPad = isPortrait ? 'px-1 py-1' : 'px-1.5 py-1.5';
+    const scrapCount = mountingRows.filter(
+      (r) => r.reason.trim().toUpperCase() === 'SCRAP'
+    ).length;
+
+    return (
+      <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+        {pageStyle}
+        <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+          <div className="flex items-center gap-2.5">
+            <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+              REPORT &ldquo;B&rdquo;
+            </div>
+            <div>
+              <h1 className="text-[11px] font-extrabold text-slate-900 leading-tight uppercase tracking-wide">
+                Tyre Mounting &amp; Demounting &ldquo;B&rdquo; Report
+              </h1>
+              <div className="text-[8.5px] text-slate-500 font-medium leading-tight">
+                {mountingRows.length} entries ·{' '}
+                {isPortrait ? 'Portrait View' : 'Landscape View'}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[9px] font-bold text-red-700">
+              <span>{scrapCount} SCRAP</span>
+            </div>
+            <span className="text-[8.5px] font-medium text-slate-500">
+              Printed {new Date().toLocaleDateString('en-GB')}
+            </span>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+          <table
+            className={`w-full border-collapse text-slate-800 ${
+              isPortrait ? 'text-[6.2px]' : 'text-[8px]'
+            }`}
+          >
+            <thead className="[display:table-header-group]">
+              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+                {[
+                  'Sr No.',
+                  'Branch Plant',
+                  'Date',
+                  'Fleet Number',
+                  'STS Punch no',
+                  'Mounting / Demounting',
+                  'Reason',
+                  'Odometer (Kms)',
+                  'Fitment Position',
+                  'Demounting Tread Depth',
+                  'DOT',
+                  'Remarks (If any)',
+                ].map((label, i, arr) => (
+                  <th
+                    key={label}
+                    className={`${i < arr.length - 1 ? 'border-r border-slate-400/50' : ''} ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {mountingRows.map((row) => {
+                const reasonUp = row.reason.trim().toUpperCase();
+                const reasonCls =
+                  reasonUp === 'SCRAP'
+                    ? 'bg-red-100/90 text-red-700 font-bold'
+                    : reasonUp === 'NEW'
+                      ? 'bg-emerald-100/75 text-emerald-800 font-bold'
+                      : reasonUp === 'ROTATION'
+                        ? 'bg-amber-100/90 text-amber-800 font-bold'
+                        : 'text-slate-700';
+
+                return (
+                  <tr key={row.id} className="bg-white break-inside-avoid">
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-bold`}>
+                      {row.srNo}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                      {row.branchPlant || '—'}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
+                      {formatTableDate(row.date)}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
+                      <span className="font-mono font-extrabold text-slate-950 bg-[#E7F53D]/55 px-1.5 py-0.5 rounded inline-block">
+                        {row.fleetNumber || '—'}
+                      </span>
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                      {row.stsPunchNo || '—'}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-bold whitespace-nowrap`}>
+                      <span
+                        className={
+                          row.actionType === 'Mounting'
+                            ? 'text-emerald-700'
+                            : 'text-slate-800'
+                        }
+                      >
+                        {row.actionType}
+                      </span>
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap ${reasonCls}`}>
+                      {row.reason || '—'}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono tabular-nums whitespace-nowrap`}>
+                      {row.odometerKms !== null && row.odometerKms !== undefined
+                        ? row.odometerKms.toLocaleString()
+                        : '—'}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-bold whitespace-nowrap`}>
+                      {row.fitmentPosition || '—'}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                      {row.demountingTreadDepth || ''}
+                    </td>
+                    <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                      {row.dot || '—'}
+                    </td>
+                    <td className={`border-b border-slate-200 ${cellPad} text-center text-slate-600`}>
+                      {row.remarks || ''}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     );
   }

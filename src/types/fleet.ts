@@ -75,5 +75,41 @@ export interface TyreNotification {
   reason: string;
 }
 
+export interface NewTyreReceiptRow {
+  id: string;
+  srNo: number;
+  branchPlant: string;
+  receiptDate: string; // YYYY-MM-DD
+  partNo: string;
+  dot: string;
+  stsPunchNo: string;
+  manufacturer: string;
+  mfgSerialNo: string;
+  tyreSize: string;
+  tyrePattern: string;
+  unitCost: string;
+  originalTreadDepth: string;
+  remarks: string;
+}
+
+export type MountingActionType = 'Mounting' | 'Demounting';
+
+export interface MountingLogRow {
+  id: string;
+  srNo: number;
+  branchPlant: string;
+  date: string; // YYYY-MM-DD
+  fleetNumber: string;
+  stsPunchNo: string;
+  actionType: MountingActionType;
+  reason: string;
+  odometerKms: number | null;
+  fitmentPosition: string;
+  demountingTreadDepth: string;
+  dot: string;
+  remarks: string;
+}
+
 export type AlertFilter = 'all' | 'red' | 'yellow' | 'good';
-export type ViewMode = 'matrix' | 'inspection';
+export type ViewMode = 'matrix' | 'inspection' | 'inventory' | 'mounting';
+

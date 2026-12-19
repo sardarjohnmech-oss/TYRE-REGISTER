@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Download,
   Gauge,
+  PackagePlus,
   RotateCcw,
   TableProperties,
 } from 'lucide-react';
 import { AddUnitModal } from './components/AddUnitModal';
 import { HeaderBanner } from './components/HeaderBanner';
+import { InventoryReceiptReport } from './components/InventoryReceiptReport';
+import { MountingReport } from './components/MountingReport';
 import { PrintOrientation } from './components/PrintMenuButton';
 import { PrintViews } from './components/PrintViews';
 import { TyreInspectModal } from './components/TyreInspectModal';
@@ -15,8 +19,14 @@ import { TyreInspectionDashboard } from './components/TyreInspectionDashboard';
 import { TyreRegisterMatrix } from './components/TyreRegisterMatrix';
 import { INITIAL_FLEET_UNITS } from './data/initialFleet';
 import {
+  INITIAL_INVENTORY_RECEIPTS,
+  INITIAL_MOUNTING_LOGS,
+} from './data/initialReports';
+import {
   AlertFilter,
   FleetUnit,
+  MountingLogRow,
+  NewTyreReceiptRow,
   TyrePositionKey,
   TyreRecord,
   ViewMode,
@@ -24,30 +34,43 @@ import {
 import { exportFleetToCSV } from './utils/tyreUtils';
 
 const STORAGE_KEY = 'fleet_tyre_register_v1';
+const INVENTORY_STORAGE_KEY = 'fleet_inventory_receipts_v1';
+const MOUNTING_STORAGE_KEY = 'fleet_mounting_logs_v1';
 
-function loadInitialFleet(): FleetUnit[] {
+function loadFromStorage<T>(key: string, fallback: T[]): T[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_FLEET_UNITS;
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed as FleetUnit[];
+      return parsed as T[];
     }
   } catch {
     // Fall back to seed data if storage is unavailable or corrupted
   }
-  return INITIAL_FLEET_UNITS;
+  return fallback;
 }
 
+
 export default function App() {
-  const [units, setUnits] = useState<FleetUnit[]>(loadInitialFleet);
+  const [units, setUnits] = useState<FleetUnit[]>(() =>
+    loadFromStorage(STORAGE_KEY, INITIAL_FLEET_UNITS)
+  );
+  const [inventoryRows, setInventoryRows] = useState<NewTyreReceiptRow[]>(() =>
+    loadFromStorage(INVENTORY_STORAGE_KEY, INITIAL_INVENTORY_RECEIPTS)
+  );
+  const [mountingRows, setMountingRows] = useState<MountingLogRow[]>(() =>
+    loadFromStorage(MOUNTING_STORAGE_KEY, INITIAL_MOUNTING_LOGS)
+  );
   const [viewMode, setViewMode] = useState<ViewMode>('matrix');
   const [alertFilter, setAlertFilter] = useState<AlertFilter>('all');
   const [selectedUnitId, setSelectedUnitId] = useState<string>('VT-699');
   const [inspectingPosition, setInspectingPosition] =
     useState<TyrePositionKey | null>(null);
   const [showAddUnit, setShowAddUnit] = useState(false);
-  const [printMode, setPrintMode] = useState<'matrix' | 'unit'>('matrix');
+  const [printMode, setPrintMode] = useState<
+    'matrix' | 'unit' | 'inventory' | 'mounting'
+  >('matrix');
   const [printOrientation, setPrintOrientation] =
     useState<PrintOrientation>('landscape');
 
@@ -58,6 +81,25 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [units]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        INVENTORY_STORAGE_KEY,
+        JSON.stringify(inventoryRows)
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [inventoryRows]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MOUNTING_STORAGE_KEY, JSON.stringify(mountingRows));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [mountingRows]);
 
   const selectedUnit = useMemo(() => {
     return (
@@ -128,14 +170,68 @@ export default function App() {
     setSelectedUnitId(newUnit.id);
   };
 
+  const handleAddInventoryRow = (
+    draft: Omit<NewTyreReceiptRow, 'id' | 'srNo'>
+  ) => {
+    setInventoryRows((prev) => {
+      const nextSr =
+        prev.reduce((max, r) => Math.max(max, r.srNo), 0) + 1;
+      return [
+        ...prev,
+        { ...draft, id: `inv-${Date.now()}`, srNo: nextSr },
+      ];
+    });
+  };
+
+  const handleUpdateInventoryRow = (
+    id: string,
+    patch: Partial<NewTyreReceiptRow>
+  ) => {
+    setInventoryRows((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...patch } : r))
+    );
+  };
+
+  const handleDeleteInventoryRow = (id: string) => {
+    setInventoryRows((prev) => prev.filter((r) => r.id !== id));
+  };
+
+  const handleAddMountingRow = (
+    draft: Omit<MountingLogRow, 'id' | 'srNo'>
+  ) => {
+    setMountingRows((prev) => {
+      const nextSr =
+        prev.reduce((max, r) => Math.max(max, r.srNo), 0) + 1;
+      return [
+        ...prev,
+        { ...draft, id: `mnt-${Date.now()}`, srNo: nextSr },
+      ];
+    });
+  };
+
+  const handleUpdateMountingRow = (
+    id: string,
+    patch: Partial<MountingLogRow>
+  ) => {
+    setMountingRows((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...patch } : r))
+    );
+  };
+
+  const handleDeleteMountingRow = (id: string) => {
+    setMountingRows((prev) => prev.filter((r) => r.id !== id));
+  };
+
   const handleResetDemoData = () => {
     setUnits(INITIAL_FLEET_UNITS);
+    setInventoryRows(INITIAL_INVENTORY_RECEIPTS);
+    setMountingRows(INITIAL_MOUNTING_LOGS);
     setSelectedUnitId('VT-699');
     setAlertFilter('all');
   };
 
   const triggerPrint = (
-    mode: 'matrix' | 'unit',
+    mode: 'matrix' | 'unit' | 'inventory' | 'mounting',
     orientation?: PrintOrientation,
     unitId?: string
   ) => {
@@ -223,7 +319,47 @@ export default function App() {
               </span>
             </button>
 
-            {/* Tile 4: Export CSV */}
+            {/* Tile 4: New Tyre Receipt (Report A) */}
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('inventory');
+                setPrintMode('inventory');
+              }}
+              title="New Tyre Receipt (Inventory Input A Report)"
+              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
+                viewMode === 'inventory'
+                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
+                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+              }`}
+            >
+              <PackagePlus className="w-5 h-5" />
+              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+                RECEIPT
+              </span>
+            </button>
+
+            {/* Tile 5: Mounting & Demounting (Report B) */}
+            <button
+              type="button"
+              onClick={() => {
+                setViewMode('mounting');
+                setPrintMode('mounting');
+              }}
+              title="Tyre Mounting & Demounting B Report"
+              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
+                viewMode === 'mounting'
+                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
+                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+              }`}
+            >
+              <ArrowLeftRight className="w-5 h-5" />
+              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+                MOUNT
+              </span>
+            </button>
+
+            {/* Tile 6: Export CSV */}
             <button
               type="button"
               onClick={() => exportFleetToCSV(units)}
@@ -267,6 +403,22 @@ export default function App() {
                 triggerPrint('unit', printOrientation, unitId)
               }
             />
+          ) : viewMode === 'inventory' ? (
+            <InventoryReceiptReport
+              rows={inventoryRows}
+              onAddRow={handleAddInventoryRow}
+              onUpdateRow={handleUpdateInventoryRow}
+              onDeleteRow={handleDeleteInventoryRow}
+              onPrint={(orientation) => triggerPrint('inventory', orientation)}
+            />
+          ) : viewMode === 'mounting' ? (
+            <MountingReport
+              rows={mountingRows}
+              onAddRow={handleAddMountingRow}
+              onUpdateRow={handleUpdateMountingRow}
+              onDeleteRow={handleDeleteMountingRow}
+              onPrint={(orientation) => triggerPrint('mounting', orientation)}
+            />
           ) : (
             <TyreInspectionDashboard
               units={units}
@@ -287,6 +439,8 @@ export default function App() {
         orientation={printOrientation}
         units={units}
         selectedUnit={selectedUnit}
+        inventoryRows={inventoryRows}
+        mountingRows={mountingRows}
       />
 
       {/* Inspection Form Modal */}

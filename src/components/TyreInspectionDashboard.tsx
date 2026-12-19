@@ -12,10 +12,12 @@ import { FleetUnit, TyrePositionKey, TyreRecord } from '../types/fleet';
 import {
   formatDepth,
   formatDisplayDate,
+  formatDualDepth,
   getActivePositions,
   getDefaultTyreSpec,
   getPositionDisplayLabel,
   getRegisterLocationCode,
+  getResolvedTyreDepths,
   getTyreSeverity,
   getUnitAlertSummary,
   getUnitNotifications,
@@ -89,7 +91,8 @@ export const TyreInspectionDashboard: React.FC<
   const [cardDraft, setCardDraft] = useState<{
     punchNumber: string;
     tyreSize: string;
-    depthStr: string;
+    depthOuterStr: string;
+    depthInnerStr: string;
     pressureStr: string;
     dotYearStr: string;
     condition: string;
@@ -151,13 +154,18 @@ export const TyreInspectionDashboard: React.FC<
 
   const startCardEdit = (pos: TyrePositionKey) => {
     const tyre = selectedUnit.tyres[pos];
+    const resolved = getResolvedTyreDepths(tyre);
     setEditingCardPos(pos);
     setCardDraft({
       punchNumber: tyre?.punchNumber ?? '',
       tyreSize: tyre?.tyreSize ?? defaultSpec.tyreSize,
-      depthStr:
-        tyre?.depthMm !== null && tyre?.depthMm !== undefined
-          ? String(tyre.depthMm)
+      depthOuterStr:
+        resolved.outer !== null && resolved.outer !== undefined
+          ? String(resolved.outer)
+          : '',
+      depthInnerStr:
+        resolved.inner !== null && resolved.inner !== undefined
+          ? String(resolved.inner)
           : '',
       pressureStr:
         tyre?.pressurePsi !== null && tyre?.pressurePsi !== undefined
@@ -179,8 +187,20 @@ export const TyreInspectionDashboard: React.FC<
 
   const saveCardEdit = (pos: TyrePositionKey) => {
     if (!cardDraft) return;
-    const parsedDepth =
-      cardDraft.depthStr.trim() === '' ? null : parseFloat(cardDraft.depthStr);
+    const clampDepth = (raw: string): number | null => {
+      if (raw.trim() === '') return null;
+      const num = parseFloat(raw);
+      if (Number.isNaN(num)) return null;
+      return Math.max(0, Math.min(30, Math.round(num * 10) / 10));
+    };
+    const parsedOuter = clampDepth(cardDraft.depthOuterStr);
+    const parsedInner = clampDepth(cardDraft.depthInnerStr);
+    const validDepths = [parsedOuter, parsedInner].filter(
+      (v): v is number => v !== null
+    );
+    const minDepth =
+      validDepths.length > 0 ? Math.min(...validDepths) : null;
+
     const parsedPressure =
       cardDraft.pressureStr.trim() === ''
         ? null
@@ -197,10 +217,9 @@ export const TyreInspectionDashboard: React.FC<
     onUpdateTyre(selectedUnit.id, pos, {
       punchNumber: cardDraft.punchNumber.trim().toUpperCase(),
       tyreSize: cardDraft.tyreSize.trim().toUpperCase() || defaultSpec.tyreSize,
-      depthMm:
-        parsedDepth !== null && !Number.isNaN(parsedDepth)
-          ? Math.max(0, Math.min(30, Math.round(parsedDepth * 10) / 10))
-          : null,
+      depthMm: minDepth,
+      depthOuterMm: parsedOuter,
+      depthInnerMm: parsedInner,
       pressurePsi:
         parsedPressure !== null && !Number.isNaN(parsedPressure)
           ? Math.max(0, Math.min(200, parsedPressure))
@@ -657,7 +676,7 @@ export const TyreInspectionDashboard: React.FC<
                 <div className="w-full max-w-[420px] flex items-center gap-2.5">
                   <span
                     aria-label="Axle 1"
-                    className="w-6 h-6 rounded-full bg-slate-900 text-[#E7F53D] text-xs font-extrabold flex items-center justify-center shrink-0 mt-3"
+                    className="w-5 text-slate-900 text-sm font-extrabold flex items-center justify-center shrink-0 mt-3 tabular-nums"
                   >
                     1
                   </span>
@@ -685,7 +704,7 @@ export const TyreInspectionDashboard: React.FC<
                 >
                   <span
                     aria-label={`Axle ${axle.serialNum}`}
-                    className="w-6 h-6 rounded-full bg-slate-900 text-[#E7F53D] text-xs font-extrabold flex items-center justify-center shrink-0 mt-3"
+                    className="w-5 text-slate-900 text-sm font-extrabold flex items-center justify-center shrink-0 mt-3 tabular-nums"
                   >
                     {axle.serialNum}
                   </span>
@@ -1069,10 +1088,10 @@ export const TyreInspectionDashboard: React.FC<
                                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5">
                                     <div>
                                       <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                                        Tread Depth
+                                        Depth (Out | In)
                                       </div>
                                       <div
-                                        className={`text-xs sm:text-sm font-mono font-bold tabular-nums ${
+                                        className={`text-xs sm:text-sm font-mono font-bold tabular-nums whitespace-nowrap ${
                                           severity === 'red'
                                             ? 'text-red-600'
                                             : severity === 'yellow'
@@ -1080,7 +1099,12 @@ export const TyreInspectionDashboard: React.FC<
                                               : 'text-slate-900'
                                         }`}
                                       >
-                                        {formatDepth(tyre?.depthMm)}
+                                        {formatDualDepth(tyre)}
+                                        {formatDualDepth(tyre) !== '—' ? (
+                                          <span className="text-[10px] font-semibold text-slate-500 ml-0.5">
+                                            mm
+                                          </span>
+                                        ) : null}
                                       </div>
                                     </div>
                                     <div>
@@ -1212,22 +1236,42 @@ export const TyreInspectionDashboard: React.FC<
 
                                   <div>
                                     <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
-                                      Tread Depth (mm)
+                                      Depth Out | In (mm)
                                     </label>
-                                    <input
-                                      type="number"
-                                      step="0.1"
-                                      min="0"
-                                      max="30"
-                                      value={cardDraft.depthStr}
-                                      onChange={(e) =>
-                                        setCardDraft({
-                                          ...cardDraft,
-                                          depthStr: e.target.value,
-                                        })
-                                      }
-                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
-                                    />
+                                    <div className="grid grid-cols-2 gap-1.5">
+                                      <input
+                                        type="number"
+                                        step="0.1"
+                                        min="0"
+                                        max="30"
+                                        aria-label="Tread depth outer (mm)"
+                                        placeholder="Out"
+                                        value={cardDraft.depthOuterStr}
+                                        onChange={(e) =>
+                                          setCardDraft({
+                                            ...cardDraft,
+                                            depthOuterStr: e.target.value,
+                                          })
+                                        }
+                                        className="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f] tabular-nums"
+                                      />
+                                      <input
+                                        type="number"
+                                        step="0.1"
+                                        min="0"
+                                        max="30"
+                                        aria-label="Tread depth inner (mm)"
+                                        placeholder="In"
+                                        value={cardDraft.depthInnerStr}
+                                        onChange={(e) =>
+                                          setCardDraft({
+                                            ...cardDraft,
+                                            depthInnerStr: e.target.value,
+                                          })
+                                        }
+                                        className="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f] tabular-nums"
+                                      />
+                                    </div>
                                   </div>
 
                                   <div>

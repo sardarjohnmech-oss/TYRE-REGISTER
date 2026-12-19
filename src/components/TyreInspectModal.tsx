@@ -4,6 +4,7 @@ import { FleetUnit, TyrePositionKey, TyreRecord } from '../types/fleet';
 import {
   getDefaultTyreSpec,
   getPositionDisplayLabel,
+  getResolvedTyreDepths,
   getTyreSeverity,
   isDotExpired,
 } from '../utils/tyreUtils';
@@ -40,9 +41,15 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
   const [tyreSize, setTyreSize] = useState(
     existing?.tyreSize ?? defaultSpec.tyreSize
   );
-  const [depthStr, setDepthStr] = useState(
-    existing?.depthMm !== null && existing?.depthMm !== undefined
-      ? String(existing.depthMm)
+  const resolvedDepths = getResolvedTyreDepths(existing);
+  const [depthOuterStr, setDepthOuterStr] = useState(
+    resolvedDepths.outer !== null && resolvedDepths.outer !== undefined
+      ? String(resolvedDepths.outer)
+      : ''
+  );
+  const [depthInnerStr, setDepthInnerStr] = useState(
+    resolvedDepths.inner !== null && resolvedDepths.inner !== undefined
+      ? String(resolvedDepths.inner)
       : ''
   );
   const [pressureStr, setPressureStr] = useState(
@@ -66,15 +73,23 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const parsedDepth = depthStr.trim() === '' ? null : parseFloat(depthStr);
+  const clampDepth = (raw: string): number | null => {
+    if (raw.trim() === '') return null;
+    const num = parseFloat(raw);
+    if (Number.isNaN(num)) return null;
+    return Math.max(0, Math.min(30, Math.round(num * 10) / 10));
+  };
+  const parsedOuterValue = clampDepth(depthOuterStr);
+  const parsedInnerValue = clampDepth(depthInnerStr);
+  const validDepths = [parsedOuterValue, parsedInnerValue].filter(
+    (v): v is number => v !== null
+  );
+  const parsedDepthValue =
+    validDepths.length > 0 ? Math.min(...validDepths) : null;
+
   const parsedPressure =
     pressureStr.trim() === '' ? null : parseInt(pressureStr, 10);
   const parsedDot = dotYearStr.trim() === '' ? null : parseInt(dotYearStr, 10);
-
-  const parsedDepthValue =
-    parsedDepth !== null && !Number.isNaN(parsedDepth)
-      ? Math.max(0, Math.min(30, Math.round(parsedDepth * 10) / 10))
-      : null;
 
   const previewRecord: TyreRecord = {
     punchNumber: punchNumber.trim().toUpperCase(),
@@ -83,16 +98,8 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
     pattern: existing?.pattern,
     tyreSize: tyreSize.trim().toUpperCase() || defaultSpec.tyreSize,
     depthMm: parsedDepthValue,
-    depthOuterMm:
-      existing?.depthMm === parsedDepthValue &&
-      existing?.depthOuterMm !== undefined
-        ? existing.depthOuterMm
-        : parsedDepthValue,
-    depthInnerMm:
-      existing?.depthMm === parsedDepthValue &&
-      existing?.depthInnerMm !== undefined
-        ? existing.depthInnerMm
-        : parsedDepthValue,
+    depthOuterMm: parsedOuterValue,
+    depthInnerMm: parsedInnerValue,
     pressurePsi:
       parsedPressure !== null && !Number.isNaN(parsedPressure)
         ? Math.max(0, Math.min(200, parsedPressure))
@@ -212,22 +219,37 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label
-                htmlFor="depth-input"
+                htmlFor="depth-outer-input"
                 className="block text-xs font-semibold text-slate-700 mb-1.5"
               >
-                Tread Depth (mm)
+                Tread Depth — Outer | Inner (mm)
               </label>
-              <input
-                id="depth-input"
-                type="number"
-                step="0.1"
-                min="0"
-                max="30"
-                value={depthStr}
-                onChange={(e) => setDepthStr(e.target.value)}
-                placeholder="e.g. 8.5"
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
-              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  id="depth-outer-input"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="30"
+                  value={depthOuterStr}
+                  onChange={(e) => setDepthOuterStr(e.target.value)}
+                  placeholder="Outer"
+                  aria-label="Outer tread depth (mm)"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                />
+                <input
+                  id="depth-inner-input"
+                  type="number"
+                  step="0.1"
+                  min="0"
+                  max="30"
+                  value={depthInnerStr}
+                  onChange={(e) => setDepthInnerStr(e.target.value)}
+                  placeholder="Inner"
+                  aria-label="Inner tread depth (mm)"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                />
+              </div>
             </div>
 
             <div>
