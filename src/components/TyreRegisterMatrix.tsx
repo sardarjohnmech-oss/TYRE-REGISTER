@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertCircle,
   ChevronDown,
   Download,
   Eye,
@@ -7,20 +8,30 @@ import {
   MoreVertical,
   Plus,
   Search,
+  Trash2,
   Truck,
   X,
 } from 'lucide-react';
 import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
+import { TableScrollShell } from './TableScrollShell';
+import {
+  InstalledDevicesBadges,
+  TpmsBadge,
+  WheelySafeBadge,
+} from './DeviceBadges';
 import {
   AlertFilter,
   FleetUnit,
+  NewTyreReceiptRow,
   TyrePositionKey,
   TyreRecord,
   VehicleCategory,
 } from '../types/fleet';
 import {
   ALL_POSITION_KEYS,
+  buildAutoPatchFromReceipt,
   exportFleetToCSV,
+  findDuplicatePunchInFleet,
   formatDualDepth,
   formatTableDate,
   getActivePositions,
@@ -29,6 +40,7 @@ import {
   getRegisterLocationCode,
   getTyreSeverity,
   getUnitAlertSummary,
+  hasTyreRecordData,
   inferMountedDate,
   inferMountingKms,
   inferTyreMake,
@@ -39,6 +51,7 @@ import {
 
 interface TyreRegisterMatrixProps {
   units: FleetUnit[];
+  inventoryRows: NewTyreReceiptRow[];
   alertFilter: AlertFilter;
   onChangeAlertFilter: (filter: AlertFilter) => void;
   onSelectUnit: (unitId: string) => void;
@@ -47,7 +60,16 @@ interface TyreRegisterMatrixProps {
     position: TyrePositionKey,
     patch: Partial<TyreRecord>
   ) => void;
+  onClearTyreEntries: (
+    targets: Array<{ unitId: string; position: TyrePositionKey }>
+  ) => void;
+  onDeleteUnits: (unitIds: string[]) => void;
   onUpdateUnitRemark: (unitId: string, remark: string) => void;
+  onUpdateUnitDevices: (
+    unitId: string,
+    patch: { wheelySafeInstalled?: boolean; tpmsInstalled?: boolean }
+  ) => void;
+  onAutoFillNotice?: (message: string) => void;
   onOpenAddUnit: () => void;
   onPrintMatrix: (orientation: PrintOrientation) => void;
   onPrintSingleUnit: (unitId: string) => void;
@@ -91,11 +113,16 @@ const VEHICLE_CATEGORIES: Array<'All' | VehicleCategory> = [
 
 export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
   units,
+  inventoryRows,
   alertFilter,
   onChangeAlertFilter,
   onSelectUnit,
   onUpdateTyre,
+  onClearTyreEntries,
+  onDeleteUnits,
   onUpdateUnitRemark,
+  onUpdateUnitDevices,
+  onAutoFillNotice,
   onOpenAddUnit,
   onPrintMatrix,
   onPrintSingleUnit,
@@ -108,6 +135,19 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
   const [openActionUnitId, setOpenActionUnitId] = useState<string | null>(null);
   const [editingCell, setEditingCell] = useState<EditingCell>(null);
   const [draftValue, setDraftValue] = useState('');
+  const [duplicateError, setDuplicateError] = useState('');
+  const [invalidPunchCell, setInvalidPunchCell] = useState<{
+    unitId: string;
+    position: TyrePositionKey;
+    attempted: string;
+  } | null>(null);
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(
+    () => new Set()
+  );
+  const [pendingUnitDeleteIds, setPendingUnitDeleteIds] = useState<
+    string[] | null
+  >(null);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
 
   // Compute live KPI summary stats for the top 3 cards
   const kpiStats = useMemo(() => {
@@ -216,33 +256,184 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
     });
   }, [units, searchQuery, categoryFilter, alertFilter]);
 
+  const makeRowKey = (unitId: string, position: TyrePositionKey) =>
+    `${unitId}::${position}`;
+
+  const allVisibleKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (const unit of filteredUnits) {
+      for (const pos of getActivePositions(unit.axleConfig)) {
+        keys.push(makeRowKey(unit.id, pos));
+      }
+    }
+    return keys;
+  }, [filteredUnits]);
+
+  const allUnitKeySet = useMemo(() => {
+    const set = new Set<string>();
+    for (const unit of units) {
+      for (const pos of getActivePositions(unit.axleConfig)) {
+        set.add(makeRowKey(unit.id, pos));
+      }
+    }
+    return set;
+  }, [units]);
+
+  // Prune any selected keys whose unit/position no longer exists
+  useEffect(() => {
+    setSelectedKeys((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      prev.forEach((k) => {
+        if (allUnitKeySet.has(k)) {
+          next.add(k);
+        } else {
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [allUnitKeySet]);
+
+  const selectedVisibleCount = useMemo(() => {
+    let count = 0;
+    for (const key of allVisibleKeys) {
+      if (selectedKeys.has(key)) count += 1;
+    }
+    return count;
+  }, [allVisibleKeys, selectedKeys]);
+
+  const allVisibleSelected =
+    allVisibleKeys.length > 0 && selectedVisibleCount === allVisibleKeys.length;
+  const someVisibleSelected =
+    selectedVisibleCount > 0 && selectedVisibleCount < allVisibleKeys.length;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  const affectedSelectedUnitIds = useMemo(() => {
+    const ids = new Set<string>();
+    selectedKeys.forEach((key) => {
+      const idx = key.indexOf('::');
+      if (idx > 0) ids.add(key.slice(0, idx));
+    });
+    return Array.from(ids);
+  }, [selectedKeys]);
+
+  const toggleSelectAll = () => {
+    setPendingUnitDeleteIds(null);
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const key of allVisibleKeys) next.delete(key);
+      } else {
+        for (const key of allVisibleKeys) next.add(key);
+      }
+      return next;
+    });
+  };
+
+  const toggleRowKey = (key: string) => {
+    setPendingUnitDeleteIds(null);
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedKeys(new Set());
+    setPendingUnitDeleteIds(null);
+  };
+
+  const handleDeleteSingleLine = (
+    unitId: string,
+    position: TyrePositionKey
+  ) => {
+    if (
+      editingCell &&
+      'position' in editingCell &&
+      editingCell.unitId === unitId &&
+      editingCell.position === position
+    ) {
+      setEditingCell(null);
+    }
+    if (
+      invalidPunchCell?.unitId === unitId &&
+      invalidPunchCell.position === position
+    ) {
+      setInvalidPunchCell(null);
+      setDuplicateError('');
+    }
+    onClearTyreEntries([{ unitId, position }]);
+  };
+
+  const handleClearSelectedLines = () => {
+    const targets: Array<{ unitId: string; position: TyrePositionKey }> = [];
+    selectedKeys.forEach((key) => {
+      const idx = key.indexOf('::');
+      if (idx > 0) {
+        const unitId = key.slice(0, idx);
+        const position = key.slice(idx + 2) as TyrePositionKey;
+        targets.push({ unitId, position });
+      }
+    });
+    if (targets.length === 0) return;
+    setEditingCell(null);
+    onClearTyreEntries(targets);
+    clearSelection();
+  };
+
+  const handleConfirmDeleteUnits = () => {
+    if (!pendingUnitDeleteIds || pendingUnitDeleteIds.length === 0) return;
+    onDeleteUnits(pendingUnitDeleteIds);
+    setPendingUnitDeleteIds(null);
+    setSelectedKeys(new Set());
+    setEditingCell(null);
+  };
+
   const startEditingTyre = (
     unit: FleetUnit,
     position: TyrePositionKey,
     field: EditableTyreField
   ) => {
     const current = unit.tyres[position];
+    const hasData = hasTyreRecordData(current);
+    const hasInspectedDate = Boolean(current?.lastInspectedDate);
     const defaultSpec = getDefaultTyreSpec(unit.category);
-    const readingKm = current?.mileageKm ?? unit.odometerKm;
+    const readingKm =
+      current?.mileageKm !== undefined
+        ? current.mileageKm
+        : hasInspectedDate
+          ? unit.odometerKm
+          : null;
     let initial = '';
     switch (field) {
       case 'punchNumber':
         initial = current?.punchNumber ?? '';
         break;
       case 'serialNumber':
-        initial = current?.serialNumber ?? 'NIL';
+        initial = current?.serialNumber ?? '';
         break;
       case 'tyreSize':
-        initial = current?.tyreSize ?? defaultSpec.tyreSize;
+        initial =
+          current?.tyreSize ?? (hasInspectedDate ? defaultSpec.tyreSize : '');
         break;
       case 'make':
-        initial = current?.make ?? inferTyreMake(current?.punchNumber);
+        initial =
+          current?.make ?? (hasData ? inferTyreMake(current?.punchNumber) : '');
         if (initial === '—') initial = '';
         break;
       case 'pattern':
         initial =
           current?.pattern ??
-          inferTyrePattern(current?.punchNumber, unit.category);
+          (hasData ? inferTyrePattern(current?.punchNumber, unit.category) : '');
         if (initial === '—') initial = '';
         break;
       case 'dotYear':
@@ -254,10 +445,17 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       case 'mountedDate':
         initial =
           current?.mountedDate ||
-          inferMountedDate(current?.lastInspectedDate || unit.lastInspected);
+          (hasInspectedDate
+            ? inferMountedDate(current?.lastInspectedDate)
+            : '');
         break;
       case 'mountingKms': {
-        const mKm = current?.mountingKms ?? inferMountingKms(readingKm);
+        const mKm =
+          current?.mountingKms !== undefined
+            ? current.mountingKms
+            : hasInspectedDate
+              ? inferMountingKms(readingKm)
+              : null;
         initial = mKm !== null && mKm !== undefined ? String(mKm) : '';
         break;
       }
@@ -267,12 +465,17 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
         break;
       }
       case 'pressurePsi': {
-        const psi = current?.pressurePsi ?? defaultSpec.pressurePsi;
+        const psi =
+          current?.pressurePsi !== undefined
+            ? current.pressurePsi
+            : hasInspectedDate
+              ? defaultSpec.pressurePsi
+              : null;
         initial = psi !== null && psi !== undefined ? String(psi) : '';
         break;
       }
       case 'lastInspectedDate':
-        initial = current?.lastInspectedDate ?? unit.lastInspected ?? '';
+        initial = current?.lastInspectedDate ?? '';
         break;
       case 'mileageKm':
         initial =
@@ -283,7 +486,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       case 'conditionRemark':
         initial =
           current?.remark ||
-          (current?.condition && current.condition !== 'Good'
+          (hasInspectedDate && current?.condition && current.condition !== 'Good'
             ? current.condition
             : '');
         break;
@@ -309,14 +512,54 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
     const val = draftValue.trim();
 
     switch (field) {
-      case 'punchNumber':
-        onUpdateTyre(unitId, position, {
-          punchNumber: val.toUpperCase(),
-        });
+      case 'punchNumber': {
+        const cleanPunch = val.toUpperCase();
+        if (cleanPunch) {
+          const dup = findDuplicatePunchInFleet(
+            units,
+            cleanPunch,
+            unitId,
+            position
+          );
+          if (dup) {
+            setDuplicateError(
+              `Punch number "${cleanPunch}" is already registered on ${dup.unitNumber} (${dup.locationCode}). Each tyre punch number can only be assigned to one vehicle.`
+            );
+            setInvalidPunchCell({ unitId, position, attempted: cleanPunch });
+            setEditingCell(null);
+            return;
+          }
+        }
+        setDuplicateError('');
+        setInvalidPunchCell((prev) =>
+          prev && prev.unitId === unitId && prev.position === position
+            ? null
+            : prev
+        );
+        const matched = buildAutoPatchFromReceipt(cleanPunch, inventoryRows);
+        if (matched) {
+          onUpdateTyre(unitId, position, matched.patch);
+          const summaryParts = [
+            matched.patch.make,
+            matched.patch.tyreSize,
+            matched.patch.pattern,
+            matched.patch.dotYear ? `DOT ${matched.patch.dotYear}` : '',
+          ].filter(Boolean);
+          onAutoFillNotice?.(
+            `Auto-filled from Receipt "A" for ${cleanPunch}${
+              summaryParts.length > 0 ? ` — ${summaryParts.join(' · ')}` : ''
+            }.`
+          );
+        } else {
+          onUpdateTyre(unitId, position, {
+            punchNumber: cleanPunch,
+          });
+        }
         break;
+      }
       case 'serialNumber':
         onUpdateTyre(unitId, position, {
-          serialNumber: val ? val.toUpperCase() : 'NIL',
+          serialNumber: val.toUpperCase(),
         });
         break;
       case 'tyreSize':
@@ -400,7 +643,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
     (categoryFilter !== 'All' ? 1 : 0) + (alertFilter !== 'all' ? 1 : 0);
 
   return (
-    <div className="space-y-5">
+    <div className="flex flex-col flex-1 min-h-0 gap-4">
       {/* Top Context Pill (matches "DASHBOARD (eye)" pill in reference) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="soft-pill inline-flex items-center gap-2.5 px-4 py-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
@@ -757,16 +1000,144 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
         </div>
       </div>
 
+      {/* Duplicate Punch Number Warning */}
+      {duplicateError && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{duplicateError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setDuplicateError('');
+              setInvalidPunchCell(null);
+            }}
+            className="text-red-600 hover:text-red-900 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Bulk Selection & Unit Delete Confirmation Bar */}
+      {(selectedKeys.size > 0 ||
+        (pendingUnitDeleteIds && pendingUnitDeleteIds.length > 0)) && (
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-[#F7FAE0] border border-[#d6e45d] text-xs shadow-xs">
+          {pendingUnitDeleteIds && pendingUnitDeleteIds.length > 0 ? (
+            <>
+              <div className="flex items-center gap-2 font-semibold text-red-700">
+                <Trash2 className="w-4 h-4 shrink-0" />
+                <span>
+                  Permanently remove {pendingUnitDeleteIds.length} vehicle{' '}
+                  {pendingUnitDeleteIds.length === 1 ? 'unit' : 'units'} and all
+                  assigned tyre rows?
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingUnitDeleteIds(null)}
+                  className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmDeleteUnits}
+                  className="px-3 py-1.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 cursor-pointer"
+                >
+                  Confirm Delete
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-[#E7F53D] text-slate-950 font-extrabold tabular-nums">
+                  {selectedKeys.size}
+                </span>
+                <span className="font-semibold text-slate-800">
+                  {selectedKeys.size === 1
+                    ? 'tyre line selected'
+                    : 'tyre lines selected'}
+                  {affectedSelectedUnitIds.length > 0 && (
+                    <span className="text-slate-500 font-medium">
+                      {' '}
+                      across {affectedSelectedUnitIds.length}{' '}
+                      {affectedSelectedUnitIds.length === 1 ? 'unit' : 'units'}
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={toggleSelectAll}
+                  className="px-3 py-1.5 rounded-xl bg-white border border-[#dce4a8] text-slate-800 font-semibold hover:bg-[#eff4cb] cursor-pointer"
+                >
+                  {allVisibleSelected ? 'Unselect All' : 'Select All'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearSelectedLines}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 text-red-700 font-bold hover:bg-red-100 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Selected Lines
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPendingUnitDeleteIds(affectedSelectedUnitIds)
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete Unit{affectedSelectedUnitIds.length > 1 ? 's' : ''} (
+                  {affectedSelectedUnitIds.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  aria-label="Clear selection"
+                  className="p-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
       {/* Main White Rounded Register Table (Vertical Per-Tyre Rows Matching Reference Columns) */}
-      <div className="soft-card overflow-hidden">
-        <div className="overflow-x-auto matrix-scroll max-h-[calc(100vh-300px)] min-h-[460px]">
-          <table className="w-full min-w-[1640px] border-collapse text-xs">
+      <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
+        <TableScrollShell>
+          <table className="w-full min-w-[1740px] border-collapse text-xs">
             <thead className="sticky top-0 z-30">
               <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400">
-                <th className="sticky left-0 z-40 bg-[#E7F53D] border-r border-slate-400/70 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[98px] min-w-[98px]">
+                <th className="bg-[#E7F53D] border-r border-slate-400/70 px-2 py-3 text-center align-middle w-[44px] min-w-[44px]">
+                  <input
+                    ref={selectAllRef}
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={toggleSelectAll}
+                    disabled={allVisibleKeys.length === 0}
+                    aria-label="Select all visible tyre rows"
+                    title={
+                      allVisibleSelected
+                        ? 'Unselect all visible rows'
+                        : 'Select all visible rows'
+                    }
+                    className="w-4 h-4 rounded accent-slate-900 cursor-pointer align-middle"
+                  />
+                </th>
+                <th className="bg-[#E7F53D] border-r border-slate-400/70 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[98px] min-w-[98px]">
                   Unit Number
                 </th>
-                <th className="sticky left-[98px] z-40 bg-[#E7F53D] border-r border-slate-400/70 px-3.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[220px] min-w-[220px] shadow-[4px_0_10px_-6px_rgba(15,23,42,0.18)]">
+                <th className="bg-[#E7F53D] border-r border-slate-400/70 px-3.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[220px] min-w-[220px]">
                   Description
                 </th>
                 <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[76px]">
@@ -811,8 +1182,11 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                 <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[84px]">
                   Status
                 </th>
-                <th className="px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[170px]">
+                <th className="border-r border-slate-400/60 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[170px]">
                   Condition / Remark
+                </th>
+                <th className="px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[68px] min-w-[68px]">
+                  Action
                 </th>
               </tr>
             </thead>
@@ -820,7 +1194,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
             <tbody>
               {filteredUnits.length === 0 ? (
                 <tr>
-                  <td colSpan={17} className="py-16 px-6 text-center bg-white">
+                  <td colSpan={19} className="py-16 px-6 text-center bg-white">
                     <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-slate-700">
                       No fleet units match your current filter.
@@ -845,29 +1219,44 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                         const isFirst = idx === 0;
                         const isLast = idx === activePositions.length - 1;
                         const tyre = unit.tyres[pos];
+                        const hasData = hasTyreRecordData(tyre);
+                        const hasInspectedDate = Boolean(tyre?.lastInspectedDate);
                         const severity = getTyreSeverity(tyre);
-                        const dotExpired = isDotExpired(tyre?.dotYear);
+                        const dotExpired = hasData && isDotExpired(tyre?.dotYear);
                         const locCode = getRegisterLocationCode(
                           pos,
                           unit.axleConfig
                         );
                         const defaultSpec = getDefaultTyreSpec(unit.category);
                         const displayTyreSize =
-                          tyre?.tyreSize || defaultSpec.tyreSize;
+                          tyre?.tyreSize ||
+                          (hasInspectedDate ? defaultSpec.tyreSize : '—');
                         const displayMake =
-                          tyre?.make || inferTyreMake(tyre?.punchNumber);
+                          tyre?.make ||
+                          (hasData ? inferTyreMake(tyre?.punchNumber) : '—');
                         const displayPattern =
                           tyre?.pattern ||
-                          inferTyrePattern(tyre?.punchNumber, unit.category);
-                        const displaySerial = tyre?.serialNumber || 'NIL';
-                        const readingKm = tyre?.mileageKm ?? unit.odometerKm;
+                          (hasData
+                            ? inferTyrePattern(tyre?.punchNumber, unit.category)
+                            : '—');
+                        const displaySerial = tyre?.serialNumber || '—';
+                        const readingKm =
+                          tyre?.mileageKm !== undefined
+                            ? tyre.mileageKm
+                            : hasInspectedDate
+                              ? unit.odometerKm
+                              : null;
                         const mountingKm =
-                          tyre?.mountingKms ?? inferMountingKms(readingKm);
+                          tyre?.mountingKms !== undefined
+                            ? tyre.mountingKms
+                            : hasInspectedDate
+                              ? inferMountingKms(readingKm)
+                              : null;
                         const mountedDateIso =
                           tyre?.mountedDate ||
-                          inferMountedDate(
-                            tyre?.lastInspectedDate || unit.lastInspected
-                          );
+                          (hasInspectedDate
+                            ? inferMountedDate(tyre?.lastInspectedDate)
+                            : '');
                         const displayMountedDate =
                           formatTableDate(mountedDateIso);
                         const displayMountingKms =
@@ -875,18 +1264,24 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                             ? mountingKm.toLocaleString()
                             : '—';
                         const airPressure =
-                          tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+                          tyre?.pressurePsi !== undefined
+                            ? tyre.pressurePsi
+                            : hasInspectedDate
+                              ? defaultSpec.pressurePsi
+                              : null;
                         const displayReading =
                           readingKm !== null && readingKm !== undefined
                             ? readingKm.toLocaleString()
                             : '—';
                         const displayDepth = formatDualDepth(tyre);
-                        const displayDate = formatTableDate(
-                          tyre?.lastInspectedDate || unit.lastInspected
-                        );
+                        const displayDate = tyre?.lastInspectedDate
+                          ? formatTableDate(tyre.lastInspectedDate)
+                          : '—';
                         const displayConditionRemark =
                           tyre?.remark ||
-                          (tyre?.condition && tyre.condition !== 'Good'
+                          (hasInspectedDate &&
+                          tyre?.condition &&
+                          tyre.condition !== 'Good'
                             ? tyre.condition
                             : '');
 
@@ -917,17 +1312,36 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                           editingCell.field === field &&
                           'position' in editingCell &&
                           editingCell.position === pos;
+                        const rowKey = makeRowKey(unit.id, pos);
+                        const isRowSelected = selectedKeys.has(rowKey);
 
                         return (
                           <tr
                             key={`${unit.id}-${pos}`}
-                            className="bg-white hover:bg-[#FCFDEA] transition-colors"
+                            className={`${
+                              isRowSelected
+                                ? 'bg-[#F7FAE0] hover:bg-[#eff4c8]'
+                                : 'bg-white hover:bg-[#FCFDEA]'
+                            } transition-colors`}
                           >
-                            {/* Merged Sticky Unit Number Cell */}
+                            {/* Row Checkbox */}
+                            <td
+                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center align-middle w-[44px] min-w-[44px]`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isRowSelected}
+                                onChange={() => toggleRowKey(rowKey)}
+                                aria-label={`Select ${unit.unitNumber} ${locCode}`}
+                                className="w-4 h-4 rounded accent-slate-900 cursor-pointer align-middle"
+                              />
+                            </td>
+
+                            {/* Merged Unit Number Cell */}
                             {isFirst && (
                               <td
                                 rowSpan={rowSpanCount}
-                                className="sticky left-0 z-20 bg-white border-r border-slate-300 border-b-2 border-b-slate-400/80 px-2.5 py-3 text-center align-middle w-[98px] min-w-[98px]"
+                                className="bg-white border-r border-slate-300 border-b-2 border-b-slate-400/80 px-2.5 py-3 text-center align-middle w-[98px] min-w-[98px]"
                               >
                                 <button
                                   type="button"
@@ -997,6 +1411,58 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                         >
                                           Print Unit Report
                                         </button>
+                                        <div className="my-1 border-t border-slate-100" />
+                                        <div className="px-3.5 py-1.5 space-y-1.5">
+                                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                            Installed Devices
+                                          </div>
+                                          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                                            <input
+                                              type="checkbox"
+                                              checked={Boolean(
+                                                unit.wheelySafeInstalled
+                                              )}
+                                              onChange={(e) =>
+                                                onUpdateUnitDevices(unit.id, {
+                                                  wheelySafeInstalled:
+                                                    e.target.checked,
+                                                })
+                                              }
+                                              className="w-3.5 h-3.5 rounded accent-slate-900 cursor-pointer"
+                                            />
+                                            <WheelySafeBadge className="w-5 h-5" />
+                                            <span>Wheely Safe</span>
+                                          </label>
+                                          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                                            <input
+                                              type="checkbox"
+                                              checked={Boolean(
+                                                unit.tpmsInstalled
+                                              )}
+                                              onChange={(e) =>
+                                                onUpdateUnitDevices(unit.id, {
+                                                  tpmsInstalled:
+                                                    e.target.checked,
+                                                })
+                                              }
+                                              className="w-3.5 h-3.5 rounded accent-slate-900 cursor-pointer"
+                                            />
+                                            <TpmsBadge className="w-5 h-5" />
+                                            <span>TPMS</span>
+                                          </label>
+                                        </div>
+                                        <div className="my-1 border-t border-slate-100" />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setOpenActionUnitId(null);
+                                            setPendingUnitDeleteIds([unit.id]);
+                                          }}
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 text-left flex items-center gap-2 cursor-pointer"
+                                        >
+                                          <Trash2 className="w-3.5 h-3.5" />
+                                          Delete Unit
+                                        </button>
                                       </div>
                                     )}
                                   </div>
@@ -1020,11 +1486,11 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                               </td>
                             )}
 
-                            {/* Merged Sticky Description Cell */}
+                            {/* Merged Description Cell */}
                             {isFirst && (
                               <td
                                 rowSpan={rowSpanCount}
-                                className="sticky left-[98px] z-20 bg-white border-r border-slate-300 border-b-2 border-b-slate-400/80 px-3.5 py-3 text-center align-middle w-[220px] min-w-[220px] shadow-[4px_0_10px_-6px_rgba(15,23,42,0.12)]"
+                                className="bg-white border-r border-slate-300 border-b-2 border-b-slate-400/80 px-3.5 py-3 text-center align-middle w-[220px] min-w-[220px]"
                               >
                                 <div className="font-bold text-slate-900 text-xs leading-snug">
                                   {unit.description}
@@ -1062,6 +1528,12 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     </div>
                                   )
                                 )}
+                                <InstalledDevicesBadges
+                                  wheelySafe={unit.wheelySafeInstalled}
+                                  tpms={unit.tpmsInstalled}
+                                  size="md"
+                                  className="mt-2.5 justify-center"
+                                />
                               </td>
                             )}
 
@@ -1074,36 +1546,86 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                             </td>
 
                             {/* Punch Number */}
-                            <td
-                              onClick={() => {
-                                if (!isEditingField('punchNumber')) {
-                                  startEditingTyre(unit, pos, 'punchNumber');
-                                }
-                              }}
-                              title="Click to edit Punch Number"
-                              className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono font-medium text-[11px] text-slate-800 cursor-text whitespace-nowrap`}
-                            >
-                              {isEditingField('punchNumber') ? (
-                                <input
-                                  autoFocus
-                                  type="text"
-                                  value={draftValue}
-                                  onChange={(e) =>
-                                    setDraftValue(e.target.value)
-                                  }
-                                  onBlur={commitEdit}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') commitEdit();
-                                    if (e.key === 'Escape') cancelEdit();
+                            {(() => {
+                              const isEditingPunch =
+                                isEditingField('punchNumber');
+                              const isLiveDuplicate =
+                                isEditingPunch &&
+                                draftValue.trim() !== '' &&
+                                Boolean(
+                                  findDuplicatePunchInFleet(
+                                    units,
+                                    draftValue,
+                                    unit.id,
+                                    pos
+                                  )
+                                );
+                              const isMarkedInvalid =
+                                !isEditingPunch &&
+                                invalidPunchCell?.unitId === unit.id &&
+                                invalidPunchCell.position === pos;
+                              const showRedFill =
+                                isLiveDuplicate || isMarkedInvalid;
+
+                              return (
+                                <td
+                                  onClick={() => {
+                                    if (!isEditingPunch) {
+                                      startEditingTyre(
+                                        unit,
+                                        pos,
+                                        'punchNumber'
+                                      );
+                                    }
                                   }}
-                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
-                                />
-                              ) : (
-                                tyre?.punchNumber || (
-                                  <span className="text-slate-300">—</span>
-                                )
-                              )}
-                            </td>
+                                  title={
+                                    isMarkedInvalid
+                                      ? `Duplicate punch "${invalidPunchCell.attempted}" — click to enter a unique punch number`
+                                      : isLiveDuplicate
+                                        ? 'Duplicate punch number already registered on another vehicle'
+                                        : 'Click to edit Punch Number'
+                                  }
+                                  className={`${rowBottomBorder} border-r border-slate-200 px-2 py-2 text-center font-mono text-[11px] cursor-text whitespace-nowrap transition-colors ${
+                                    showRedFill
+                                      ? 'bg-red-100 text-red-800 font-bold ring-2 ring-inset ring-red-400'
+                                      : 'font-medium text-slate-800'
+                                  }`}
+                                >
+                                  {isEditingPunch ? (
+                                    <input
+                                      autoFocus
+                                      type="text"
+                                      value={draftValue}
+                                      onChange={(e) =>
+                                        setDraftValue(e.target.value)
+                                      }
+                                      onBlur={commitEdit}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') commitEdit();
+                                        if (e.key === 'Escape') cancelEdit();
+                                      }}
+                                      className={`w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase rounded outline-none border ${
+                                        isLiveDuplicate
+                                          ? 'bg-red-100 border-red-500 text-red-900 font-bold'
+                                          : 'bg-white border-[#b5c60f]'
+                                      }`}
+                                    />
+                                  ) : (
+                                    tyre?.punchNumber || (
+                                      <span
+                                        className={
+                                          isMarkedInvalid
+                                            ? 'text-red-700 font-bold'
+                                            : 'text-slate-300'
+                                        }
+                                      >
+                                        —
+                                      </span>
+                                    )
+                                  )}
+                                </td>
+                              );
+                            })()}
 
                             {/* Serial Number */}
                             <td
@@ -1479,7 +2001,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                 }
                               }}
                               title="Click to edit Condition / Remark"
-                              className={`${rowBottomBorder} px-3 py-2 text-center text-[11px] text-slate-700 cursor-text`}
+                              className={`${rowBottomBorder} border-r border-slate-200 px-3 py-2 text-center text-[11px] text-slate-700 cursor-text`}
                             >
                               {isEditingField('conditionRemark') ? (
                                 <input
@@ -1503,6 +2025,32 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                 )
                               )}
                             </td>
+
+                            {/* Per-Line Action Cell (Delete) */}
+                            <td
+                              className={`${rowBottomBorder} px-2 py-2 text-center align-middle w-[68px] min-w-[68px]`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleDeleteSingleLine(unit.id, pos)
+                                }
+                                disabled={!hasData}
+                                title={
+                                  hasData
+                                    ? `Delete tyre line data for ${unit.unitNumber} ${locCode}`
+                                    : 'No tyre data to delete'
+                                }
+                                aria-label={`Delete tyre line ${unit.unitNumber} ${locCode}`}
+                                className={`inline-flex items-center justify-center p-1.5 rounded-lg transition-colors ${
+                                  hasData
+                                    ? 'text-slate-500 hover:text-red-700 hover:bg-red-50 cursor-pointer'
+                                    : 'text-slate-200 cursor-not-allowed'
+                                }`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1512,7 +2060,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
               )}
             </tbody>
           </table>
-        </div>
+        </TableScrollShell>
       </div>
     </div>
   );

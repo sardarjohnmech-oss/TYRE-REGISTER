@@ -5,12 +5,18 @@ export type PrintOrientation = 'landscape' | 'portrait';
 
 interface PrintMenuButtonProps {
   onPrint: (orientation: PrintOrientation) => void;
+  onPrintAll?: (orientation: PrintOrientation) => void;
+  unitLabel?: string;
+  totalUnits?: number;
   variant?: 'dashboard' | 'pill';
   label?: string;
 }
 
 export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
   onPrint,
+  onPrintAll,
+  unitLabel,
+  totalUnits,
   variant = 'dashboard',
   label = 'PRINT',
 }) => {
@@ -38,9 +44,16 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
     };
   }, [open]);
 
-  const handleSelect = (orientation: PrintOrientation) => {
+  const handleSelect = (
+    orientation: PrintOrientation,
+    scope: 'single' | 'all' = 'single'
+  ) => {
     setOpen(false);
-    onPrint(orientation);
+    if (scope === 'all' && onPrintAll) {
+      onPrintAll(orientation);
+    } else {
+      onPrint(orientation);
+    }
   };
 
   return (
@@ -74,15 +87,19 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
       {open && (
         <div
           role="menu"
-          className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 z-50"
+          className={`absolute right-0 mt-2 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 z-50 ${
+            onPrintAll ? 'w-60' : 'w-52'
+          }`}
         >
           <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Select Print Orientation
+            {onPrintAll
+              ? `This Vehicle${unitLabel ? ` (${unitLabel})` : ''}`
+              : 'Select Print Orientation'}
           </div>
           <button
             type="button"
             role="menuitem"
-            onClick={() => handleSelect('landscape')}
+            onClick={() => handleSelect('landscape', 'single')}
             className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
           >
             <span className="w-8 h-8 rounded-lg bg-[#E7F53D]/45 border border-[#dce87a] flex items-center justify-center shrink-0">
@@ -98,7 +115,7 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
           <button
             type="button"
             role="menuitem"
-            onClick={() => handleSelect('portrait')}
+            onClick={() => handleSelect('portrait', 'single')}
             className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
           >
             <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
@@ -111,6 +128,51 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
               </div>
             </div>
           </button>
+
+          {onPrintAll && (
+            <>
+              <div className="my-1.5 border-t border-slate-100" />
+              <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                All Vehicles{totalUnits ? ` (${totalUnits})` : ''} · 1 Page Each
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handleSelect('landscape', 'all')}
+                className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
+              >
+                <span className="w-8 h-8 rounded-lg bg-[#E7F53D]/45 border border-[#dce87a] flex items-center justify-center shrink-0">
+                  <RectangleHorizontal className="w-4 h-4 text-slate-900" />
+                </span>
+                <div>
+                  <div className="text-xs font-bold text-slate-900">
+                    All · Landscape
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    Each vehicle on a wide page
+                  </div>
+                </div>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => handleSelect('portrait', 'all')}
+                className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
+              >
+                <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
+                  <FileText className="w-4 h-4 text-slate-800" />
+                </span>
+                <div>
+                  <div className="text-xs font-bold text-slate-900">
+                    All · Portrait
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    Each vehicle stacked per page
+                  </div>
+                </div>
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>

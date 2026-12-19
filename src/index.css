@@ -55,6 +55,38 @@
   background: #a5b452;
 }
 
+/* Hide inner table horizontal scrollbar when paired with the sticky bottom bar */
+.matrix-scroll-inner::-webkit-scrollbar:horizontal {
+  height: 0;
+  display: none;
+}
+
+/* High-visibility always-on-screen sticky horizontal scrollbar */
+.matrix-scroll-bar {
+  scrollbar-color: #a2b33d #eef2d4;
+  scrollbar-width: auto;
+}
+
+.matrix-scroll-bar::-webkit-scrollbar {
+  height: 11px;
+}
+
+.matrix-scroll-bar::-webkit-scrollbar-track {
+  background: #eef2d4;
+  border-radius: 9999px;
+}
+
+.matrix-scroll-bar::-webkit-scrollbar-thumb {
+  background: #a2b33d;
+  border-radius: 9999px;
+  border: 2px solid #eef2d4;
+}
+
+.matrix-scroll-bar::-webkit-scrollbar-thumb:hover,
+.matrix-scroll-bar::-webkit-scrollbar-thumb:active {
+  background: #859624;
+}
+
 .tyre-track {
   container-type: inline-size;
   --wheel-size: 64px;

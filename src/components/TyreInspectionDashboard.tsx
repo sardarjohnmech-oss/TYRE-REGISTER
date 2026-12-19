@@ -8,8 +8,20 @@ import {
   X,
 } from 'lucide-react';
 import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
-import { FleetUnit, TyrePositionKey, TyreRecord } from '../types/fleet';
 import {
+  InstalledDevicesBadges,
+  TpmsBadge,
+  WheelySafeBadge,
+} from './DeviceBadges';
+import {
+  FleetUnit,
+  NewTyreReceiptRow,
+  TyrePositionKey,
+  TyreRecord,
+} from '../types/fleet';
+import {
+  buildAutoPatchFromReceipt,
+  findDuplicatePunchInFleet,
   formatDepth,
   formatDisplayDate,
   formatDualDepth,
@@ -21,12 +33,14 @@ import {
   getTyreSeverity,
   getUnitAlertSummary,
   getUnitNotifications,
+  hasTyreRecordData,
   inferTyreMake,
   isDotExpired,
 } from '../utils/tyreUtils';
 
 interface TyreInspectionDashboardProps {
   units: FleetUnit[];
+  inventoryRows: NewTyreReceiptRow[];
   selectedUnit: FleetUnit;
   onSelectUnit: (unitId: string) => void;
   onInspectTyre: (position: TyrePositionKey) => void;
@@ -37,9 +51,17 @@ interface TyreInspectionDashboardProps {
   ) => void;
   onUpdateInspectionMeta: (
     unitId: string,
-    patch: { lastInspected?: string; odometerKm?: number; odometerDate?: string }
+    patch: {
+      lastInspected?: string;
+      odometerKm?: number;
+      odometerDate?: string;
+      wheelySafeInstalled?: boolean;
+      tpmsInstalled?: boolean;
+    }
   ) => void;
+  onAutoFillNotice?: (message: string) => void;
   onPrintUnit: (orientation: PrintOrientation) => void;
+  onPrintAllUnits: (orientation: PrintOrientation) => void;
 }
 
 const CONDITION_OPTIONS = [
@@ -59,17 +81,26 @@ export const TyreInspectionDashboard: React.FC<
   TyreInspectionDashboardProps
 > = ({
   units,
+  inventoryRows,
   selectedUnit,
   onSelectUnit,
   onInspectTyre,
   onUpdateTyre,
   onUpdateInspectionMeta,
+  onAutoFillNotice,
   onPrintUnit,
+  onPrintAllUnits,
 }) => {
   const [editingMeta, setEditingMeta] = useState(false);
   const [draftDate, setDraftDate] = useState(selectedUnit.lastInspected);
   const [draftOdometer, setDraftOdometer] = useState(
     String(selectedUnit.odometerKm)
+  );
+  const [draftWheelySafe, setDraftWheelySafe] = useState(
+    Boolean(selectedUnit.wheelySafeInstalled)
+  );
+  const [draftTpms, setDraftTpms] = useState(
+    Boolean(selectedUnit.tpmsInstalled)
   );
 
   // Searchable unit switcher state
@@ -90,6 +121,10 @@ export const TyreInspectionDashboard: React.FC<
     useState<TyrePositionKey | null>(null);
   const [cardDraft, setCardDraft] = useState<{
     punchNumber: string;
+    serialNumber?: string;
+    make?: string;
+    pattern?: string;
+    mountedDate?: string;
     tyreSize: string;
     depthOuterStr: string;
     depthInnerStr: string;
@@ -99,6 +134,8 @@ export const TyreInspectionDashboard: React.FC<
     remark: string;
     lastInspectedDate: string;
     mileageStr: string;
+    matchedLabel?: string;
+    duplicateError?: string;
   } | null>(null);
 
   const notifications = getUnitNotifications(selectedUnit);
@@ -138,6 +175,8 @@ export const TyreInspectionDashboard: React.FC<
   const openMetaEditor = () => {
     setDraftDate(selectedUnit.lastInspected);
     setDraftOdometer(String(selectedUnit.odometerKm));
+    setDraftWheelySafe(Boolean(selectedUnit.wheelySafeInstalled));
+    setDraftTpms(Boolean(selectedUnit.tpmsInstalled));
     setEditingMeta(true);
   };
 
@@ -148,17 +187,25 @@ export const TyreInspectionDashboard: React.FC<
       lastInspected: draftDate || selectedUnit.lastInspected,
       odometerDate: draftDate || selectedUnit.odometerDate,
       odometerKm: Number.isNaN(km) ? selectedUnit.odometerKm : Math.max(0, km),
+      wheelySafeInstalled: draftWheelySafe,
+      tpmsInstalled: draftTpms,
     });
     setEditingMeta(false);
   };
 
   const startCardEdit = (pos: TyrePositionKey) => {
     const tyre = selectedUnit.tyres[pos];
+    const hasInspectedDate = Boolean(tyre?.lastInspectedDate);
     const resolved = getResolvedTyreDepths(tyre);
     setEditingCardPos(pos);
     setCardDraft({
       punchNumber: tyre?.punchNumber ?? '',
-      tyreSize: tyre?.tyreSize ?? defaultSpec.tyreSize,
+      serialNumber: tyre?.serialNumber,
+      make: tyre?.make,
+      pattern: tyre?.pattern,
+      mountedDate: tyre?.mountedDate,
+      tyreSize:
+        tyre?.tyreSize ?? (hasInspectedDate ? defaultSpec.tyreSize : ''),
       depthOuterStr:
         resolved.outer !== null && resolved.outer !== undefined
           ? String(resolved.outer)
@@ -170,23 +217,103 @@ export const TyreInspectionDashboard: React.FC<
       pressureStr:
         tyre?.pressurePsi !== null && tyre?.pressurePsi !== undefined
           ? String(tyre.pressurePsi)
-          : String(defaultSpec.pressurePsi),
+          : hasInspectedDate
+            ? String(defaultSpec.pressurePsi)
+            : '',
       dotYearStr:
         tyre?.dotYear !== null && tyre?.dotYear !== undefined
           ? String(tyre.dotYear)
-          : '2024',
+          : '',
       condition: tyre?.condition ?? 'Good',
       remark: tyre?.remark ?? '',
-      lastInspectedDate: tyre?.lastInspectedDate ?? selectedUnit.lastInspected,
+      lastInspectedDate: tyre?.lastInspectedDate ?? '',
       mileageStr:
         tyre?.mileageKm !== null && tyre?.mileageKm !== undefined
           ? String(tyre.mileageKm)
-          : String(selectedUnit.odometerKm),
+          : hasInspectedDate
+            ? String(selectedUnit.odometerKm)
+            : '',
     });
+  };
+
+  const handleCardPunchChange = (nextVal: string) => {
+    if (!cardDraft || !editingCardPos) return;
+    const dup = findDuplicatePunchInFleet(
+      units,
+      nextVal,
+      selectedUnit.id,
+      editingCardPos
+    );
+    if (dup) {
+      setCardDraft({
+        ...cardDraft,
+        punchNumber: nextVal,
+        matchedLabel: undefined,
+        duplicateError: `Already registered on ${dup.unitNumber} (${dup.locationCode}).`,
+      });
+      return;
+    }
+    const matched = buildAutoPatchFromReceipt(nextVal, inventoryRows);
+    if (matched) {
+      const p = matched.patch;
+      const summaryParts = [
+        p.make,
+        p.tyreSize,
+        p.pattern,
+        p.dotYear ? `DOT ${p.dotYear}` : '',
+      ].filter(Boolean);
+      setCardDraft({
+        ...cardDraft,
+        punchNumber: nextVal,
+        serialNumber: p.serialNumber ?? cardDraft.serialNumber,
+        make: p.make ?? cardDraft.make,
+        pattern: p.pattern ?? cardDraft.pattern,
+        mountedDate: p.mountedDate ?? cardDraft.mountedDate,
+        tyreSize: p.tyreSize ?? cardDraft.tyreSize,
+        dotYearStr:
+          p.dotYear !== undefined && p.dotYear !== null
+            ? String(p.dotYear)
+            : cardDraft.dotYearStr,
+        depthOuterStr:
+          p.depthOuterMm !== undefined && p.depthOuterMm !== null
+            ? String(p.depthOuterMm)
+            : cardDraft.depthOuterStr,
+        depthInnerStr:
+          p.depthInnerMm !== undefined && p.depthInnerMm !== null
+            ? String(p.depthInnerMm)
+            : cardDraft.depthInnerStr,
+        matchedLabel: `Matched Receipt "A"${
+          summaryParts.length > 0 ? `: ${summaryParts.join(' · ')}` : ''
+        }`,
+        duplicateError: undefined,
+      });
+    } else {
+      setCardDraft({
+        ...cardDraft,
+        punchNumber: nextVal,
+        matchedLabel: undefined,
+        duplicateError: undefined,
+      });
+    }
   };
 
   const saveCardEdit = (pos: TyrePositionKey) => {
     if (!cardDraft) return;
+    const cleanPunch = cardDraft.punchNumber.trim().toUpperCase();
+    const dup = findDuplicatePunchInFleet(
+      units,
+      cleanPunch,
+      selectedUnit.id,
+      pos
+    );
+    if (dup) {
+      setCardDraft({
+        ...cardDraft,
+        matchedLabel: undefined,
+        duplicateError: `Already registered on ${dup.unitNumber} (${dup.locationCode}).`,
+      });
+      return;
+    }
     const clampDepth = (raw: string): number | null => {
       if (raw.trim() === '') return null;
       const num = parseFloat(raw);
@@ -214,9 +341,17 @@ export const TyreInspectionDashboard: React.FC<
         ? null
         : parseInt(cardDraft.mileageStr, 10);
 
+    const matched = buildAutoPatchFromReceipt(cleanPunch, inventoryRows);
+    const basePatch: Partial<TyreRecord> = matched ? matched.patch : {};
+
     onUpdateTyre(selectedUnit.id, pos, {
-      punchNumber: cardDraft.punchNumber.trim().toUpperCase(),
-      tyreSize: cardDraft.tyreSize.trim().toUpperCase() || defaultSpec.tyreSize,
+      ...basePatch,
+      punchNumber: cleanPunch,
+      serialNumber: cardDraft.serialNumber ?? basePatch.serialNumber,
+      make: cardDraft.make ?? basePatch.make,
+      pattern: cardDraft.pattern ?? basePatch.pattern,
+      mountedDate: cardDraft.mountedDate ?? basePatch.mountedDate,
+      tyreSize: cardDraft.tyreSize.trim().toUpperCase() || basePatch.tyreSize || '',
       depthMm: minDepth,
       depthOuterMm: parsedOuter,
       depthInnerMm: parsedInner,
@@ -225,16 +360,31 @@ export const TyreInspectionDashboard: React.FC<
           ? Math.max(0, Math.min(200, parsedPressure))
           : null,
       dotYear:
-        parsedDot !== null && !Number.isNaN(parsedDot) ? parsedDot : null,
+        parsedDot !== null && !Number.isNaN(parsedDot)
+          ? parsedDot
+          : (basePatch.dotYear ?? null),
       condition: cardDraft.condition.trim() || 'Good',
       remark: cardDraft.remark.trim(),
-      lastInspectedDate:
-        cardDraft.lastInspectedDate || selectedUnit.lastInspected,
+      lastInspectedDate: cardDraft.lastInspectedDate || undefined,
       mileageKm:
         parsedMileage !== null && !Number.isNaN(parsedMileage)
           ? Math.max(0, parsedMileage)
-          : selectedUnit.odometerKm,
+          : undefined,
     });
+
+    if (matched) {
+      const summaryParts = [
+        matched.patch.make,
+        matched.patch.tyreSize,
+        matched.patch.pattern,
+        matched.patch.dotYear ? `DOT ${matched.patch.dotYear}` : '',
+      ].filter(Boolean);
+      onAutoFillNotice?.(
+        `Auto-filled from Receipt "A" for ${cleanPunch}${
+          summaryParts.length > 0 ? ` — ${summaryParts.join(' · ')}` : ''
+        }.`
+      );
+    }
 
     setEditingCardPos(null);
     setCardDraft(null);
@@ -664,6 +814,9 @@ export const TyreInspectionDashboard: React.FC<
 
             <PrintMenuButton
               onPrint={onPrintUnit}
+              onPrintAll={onPrintAllUnits}
+              unitLabel={selectedUnit.unitNumber}
+              totalUnits={units.length}
               variant="dashboard"
               label="PRINT"
             />
@@ -671,6 +824,12 @@ export const TyreInspectionDashboard: React.FC<
 
           {/* Interactive Auto-Detected Axle Schematic */}
           <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-xs">
+            <InstalledDevicesBadges
+              wheelySafe={selectedUnit.wheelySafeInstalled}
+              tpms={selectedUnit.tpmsInstalled}
+              size="lg"
+              className="mb-5 justify-center"
+            />
             <div className="flex flex-col items-center space-y-6">
               {axleConfig.hasFrontAxle && (
                 <div className="w-full max-w-[420px] flex items-center gap-2.5">
@@ -822,6 +981,31 @@ export const TyreInspectionDashboard: React.FC<
                         onChange={(e) => setDraftOdometer(e.target.value)}
                         className="w-full px-2 py-1 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
                       />
+                    </div>
+                    <div className="space-y-1.5 pt-0.5">
+                      <span className="block text-[11px] font-semibold text-slate-700">
+                        Installed Devices
+                      </span>
+                      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={draftWheelySafe}
+                          onChange={(e) => setDraftWheelySafe(e.target.checked)}
+                          className="w-3.5 h-3.5 rounded accent-slate-900 cursor-pointer"
+                        />
+                        <WheelySafeBadge className="w-5 h-5" />
+                        <span>Wheely Safe</span>
+                      </label>
+                      <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                        <input
+                          type="checkbox"
+                          checked={draftTpms}
+                          onChange={(e) => setDraftTpms(e.target.checked)}
+                          className="w-3.5 h-3.5 rounded accent-slate-900 cursor-pointer"
+                        />
+                        <TpmsBadge className="w-5 h-5" />
+                        <span>TPMS</span>
+                      </label>
                     </div>
                     <div className="flex items-center gap-1.5 pt-1">
                       <button
@@ -975,13 +1159,16 @@ export const TyreInspectionDashboard: React.FC<
             <div className="space-y-4">
               {displayedPositions.map((pos) => {
                 const tyre = selectedUnit.tyres[pos];
+                const hasData = hasTyreRecordData(tyre);
+                const hasInspectedDate = Boolean(tyre?.lastInspectedDate);
                 const severity = getTyreSeverity(tyre);
-                const expired = isDotExpired(tyre?.dotYear);
+                const expired = hasData && isDotExpired(tyre?.dotYear);
                 const isEditing = editingCardPos === pos;
                 const posCode = getRegisterLocationCode(pos, axleConfig);
                 const posFullLabel = getPositionDisplayLabel(pos, axleConfig);
                 const displayMake =
-                  tyre?.make || inferTyreMake(tyre?.punchNumber);
+                  tyre?.make ||
+                  (hasData ? inferTyreMake(tyre?.punchNumber) : '—');
 
                 const rightBarClass =
                   severity === 'red'
@@ -1019,12 +1206,22 @@ export const TyreInspectionDashboard: React.FC<
                         ? 'SAFE'
                         : 'EMPTY';
 
-                const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
-                const displayPsi = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
-                const displayDate =
-                  tyre?.lastInspectedDate || selectedUnit.lastInspected;
+                const displaySize =
+                  tyre?.tyreSize ||
+                  (hasInspectedDate ? defaultSpec.tyreSize : '—');
+                const displayPsi =
+                  tyre?.pressurePsi !== undefined
+                    ? tyre.pressurePsi
+                    : hasInspectedDate
+                      ? defaultSpec.pressurePsi
+                      : null;
+                const displayDate = tyre?.lastInspectedDate || '';
                 const displayMileage =
-                  tyre?.mileageKm ?? selectedUnit.odometerKm;
+                  tyre?.mileageKm !== undefined
+                    ? tyre.mileageKm
+                    : hasInspectedDate
+                      ? selectedUnit.odometerKm
+                      : null;
 
                 return (
                   <div key={pos} className="relative flex items-center pl-1">
@@ -1123,7 +1320,9 @@ export const TyreInspectionDashboard: React.FC<
                                         Last Inspected
                                       </div>
                                       <div className="text-xs font-semibold text-slate-800 tabular-nums">
-                                        {formatDisplayDate(displayDate)}
+                                        {displayDate
+                                          ? formatDisplayDate(displayDate)
+                                          : '—'}
                                       </div>
                                     </div>
                                     <div>
@@ -1131,7 +1330,10 @@ export const TyreInspectionDashboard: React.FC<
                                         Total Mileage
                                       </div>
                                       <div className="text-xs font-mono font-semibold text-slate-800 tabular-nums">
-                                        {displayMileage.toLocaleString()} km
+                                        {displayMileage !== null &&
+                                        displayMileage !== undefined
+                                          ? `${displayMileage.toLocaleString()} km`
+                                          : '—'}
                                       </div>
                                     </div>
                                   </div>
@@ -1206,14 +1408,26 @@ export const TyreInspectionDashboard: React.FC<
                                       type="text"
                                       value={cardDraft.punchNumber}
                                       onChange={(e) =>
-                                        setCardDraft({
-                                          ...cardDraft,
-                                          punchNumber: e.target.value,
-                                        })
+                                        handleCardPunchChange(e.target.value)
                                       }
-                                      placeholder="MCH-8841"
-                                      className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                      placeholder="e.g. STS262114"
+                                      className={`w-full px-2.5 py-1.5 text-xs font-mono uppercase border rounded-lg focus:outline-none ${
+                                        cardDraft.duplicateError
+                                          ? 'bg-red-100 border-red-500 text-red-900 font-bold'
+                                          : 'bg-white border-slate-300 focus:border-[#b5c60f]'
+                                      }`}
                                     />
+                                    {cardDraft.duplicateError && (
+                                      <p className="mt-1 text-[10px] font-semibold text-red-600 leading-tight">
+                                        {cardDraft.duplicateError}
+                                      </p>
+                                    )}
+                                    {!cardDraft.duplicateError &&
+                                      cardDraft.matchedLabel && (
+                                        <p className="mt-1 text-[10px] font-semibold text-emerald-700 leading-tight">
+                                          {cardDraft.matchedLabel}
+                                        </p>
+                                      )}
                                   </div>
 
                                   <div>

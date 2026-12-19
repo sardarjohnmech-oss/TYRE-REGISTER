@@ -1,6 +1,8 @@
 import {
   AxleConfig,
   FleetUnit,
+  MountingLogRow,
+  NewTyreReceiptRow,
   TyreNotification,
   TyrePositionKey,
   TyreRecord,
@@ -643,12 +645,53 @@ export function exportFleetToCSV(units: FleetUnit[]): void {
       ]
         .filter(Boolean)
         .join(' — ');
-      const readingKm = tyre?.mileageKm ?? unit.odometerKm;
-      const mountingKm = tyre?.mountingKms ?? inferMountingKms(readingKm);
+      const hasData = hasTyreRecordData(tyre);
+      if (!hasData) {
+        rows.push([
+          unit.unitNumber,
+          unit.description,
+          unit.category,
+          getRegisterLocationCode(pos, unit.axleConfig),
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+          '',
+        ]);
+        continue;
+      }
+
+      const hasInspectedDate = Boolean(tyre?.lastInspectedDate);
+      const readingKm =
+        tyre?.mileageKm !== undefined
+          ? tyre.mileageKm
+          : hasInspectedDate
+            ? unit.odometerKm
+            : null;
+      const mountingKm =
+        tyre?.mountingKms !== undefined
+          ? tyre.mountingKms
+          : hasInspectedDate
+            ? inferMountingKms(readingKm)
+            : null;
       const mountedDate =
         tyre?.mountedDate ||
-        inferMountedDate(tyre?.lastInspectedDate || unit.lastInspected);
-      const airPressure = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+        (hasInspectedDate ? inferMountedDate(tyre?.lastInspectedDate) : '');
+      const airPressure =
+        tyre?.pressurePsi !== undefined
+          ? tyre.pressurePsi
+          : hasInspectedDate
+            ? defaultSpec.pressurePsi
+            : null;
 
       rows.push([
         unit.unitNumber,
@@ -656,19 +699,19 @@ export function exportFleetToCSV(units: FleetUnit[]): void {
         unit.category,
         getRegisterLocationCode(pos, unit.axleConfig),
         tyre?.punchNumber || '',
-        tyre?.serialNumber || 'NIL',
-        tyre?.tyreSize || defaultSpec.tyreSize,
+        tyre?.serialNumber || '',
+        tyre?.tyreSize || (hasInspectedDate ? defaultSpec.tyreSize : ''),
         tyre?.make || inferTyreMake(tyre?.punchNumber),
         tyre?.pattern || inferTyrePattern(tyre?.punchNumber, unit.category),
         tyre?.dotYear ? String(tyre.dotYear) : '',
-        formatTableDate(mountedDate),
+        mountedDate ? formatTableDate(mountedDate) : '',
         mountingKm !== null && mountingKm !== undefined ? String(mountingKm) : '',
-        formatDualDepth(tyre),
+        formatDualDepth(tyre) === '—' ? '' : formatDualDepth(tyre),
         airPressure !== null && airPressure !== undefined ? String(airPressure) : '',
-        formatTableDate(tyre?.lastInspectedDate || unit.lastInspected),
+        tyre?.lastInspectedDate ? formatTableDate(tyre.lastInspectedDate) : '',
         readingKm !== null && readingKm !== undefined ? String(readingKm) : '',
-        statusLabel,
-        conditionRemark || tyre?.condition || '',
+        statusLabel === 'Empty' ? '' : statusLabel,
+        conditionRemark || (hasInspectedDate ? tyre?.condition || '' : ''),
       ]);
     }
   }
@@ -706,3 +749,609 @@ export function getDefaultTyreSpec(category: VehicleCategory): {
       return { tyreSize: '315/80R22.5', pressurePsi: 120 };
   }
 }
+
+export function hasTyreRecordData(tyre?: TyreRecord): boolean {
+  if (!tyre) return false;
+  return Boolean(
+    (tyre.punchNumber && tyre.punchNumber.trim() !== '') ||
+      (tyre.serialNumber && tyre.serialNumber.trim() !== '') ||
+      (tyre.tyreSize && tyre.tyreSize.trim() !== '') ||
+      (tyre.make && tyre.make.trim() !== '') ||
+      (tyre.pattern && tyre.pattern.trim() !== '') ||
+      (tyre.dotYear !== null && tyre.dotYear !== undefined) ||
+      (tyre.depthMm !== null && tyre.depthMm !== undefined) ||
+      (tyre.depthOuterMm !== null && tyre.depthOuterMm !== undefined) ||
+      (tyre.depthInnerMm !== null && tyre.depthInnerMm !== undefined) ||
+      (tyre.pressurePsi !== null && tyre.pressurePsi !== undefined) ||
+      (tyre.mountedDate && tyre.mountedDate.trim() !== '') ||
+      (tyre.mountingKms !== null && tyre.mountingKms !== undefined) ||
+      (tyre.lastInspectedDate && tyre.lastInspectedDate.trim() !== '') ||
+      (tyre.mileageKm !== null && tyre.mileageKm !== undefined) ||
+      (tyre.remark && tyre.remark.trim() !== '')
+  );
+}
+
+export function parseDotToYear(raw?: string | number | null): number | null {
+  if (raw === null || raw === undefined) return null;
+  const digits = String(raw).replace(/\D/g, '');
+  if (!digits) return null;
+  // Already a 4-digit calendar year like 2024 or 2026
+  if (/^20\d{2}$/.test(digits)) {
+    return parseInt(digits, 10);
+  }
+  // Standard DOT WWYY (4 digits, e.g., 2226 -> 2026, 4925 -> 2025) or WYY (3 digits, e.g., 526 -> 2026)
+  if (digits.length === 3 || digits.length === 4) {
+    const yy = parseInt(digits.slice(-2), 10);
+    if (!Number.isNaN(yy)) {
+      return yy >= 50 ? 1900 + yy : 2000 + yy;
+    }
+  }
+  return null;
+}
+
+export function buildAutoPatchFromReceipt(
+  punchNumber: string,
+  inventoryRows: NewTyreReceiptRow[]
+): { receipt: NewTyreReceiptRow; patch: Partial<TyreRecord> } | null {
+  const cleanPunch = punchNumber.trim().toUpperCase();
+  if (!cleanPunch) return null;
+  const receipt = inventoryRows.find(
+    (r) => r.stsPunchNo.trim().toUpperCase() === cleanPunch
+  );
+  if (!receipt) return null;
+
+  const patch: Partial<TyreRecord> = {
+    punchNumber: cleanPunch,
+  };
+
+  if (receipt.mfgSerialNo?.trim()) {
+    patch.serialNumber = receipt.mfgSerialNo.trim().toUpperCase();
+  }
+  if (receipt.tyreSize?.trim() || receipt.partNo?.trim()) {
+    patch.tyreSize = (receipt.tyreSize || receipt.partNo).trim().toUpperCase();
+  }
+  if (receipt.manufacturer?.trim()) {
+    patch.make = receipt.manufacturer.trim().toUpperCase();
+  }
+  if (receipt.tyrePattern?.trim()) {
+    patch.pattern = receipt.tyrePattern.trim().toUpperCase();
+  }
+  const parsedYear = parseDotToYear(receipt.dot);
+  if (parsedYear !== null) {
+    patch.dotYear = parsedYear;
+  }
+  if (receipt.originalTreadDepth?.trim()) {
+    const parsedDepth = parseDualDepthInput(receipt.originalTreadDepth);
+    if (parsedDepth.depthMm !== null) {
+      patch.depthMm = parsedDepth.depthMm;
+      patch.depthOuterMm = parsedDepth.depthOuterMm;
+      patch.depthInnerMm = parsedDepth.depthInnerMm;
+    }
+  }
+  if (receipt.receiptDate?.trim()) {
+    patch.mountedDate = receipt.receiptDate.trim();
+  }
+
+  return { receipt, patch };
+}
+
+export interface DuplicatePunchMatch {
+  unitId: string;
+  unitNumber: string;
+  position: TyrePositionKey;
+  locationCode: string;
+  punchNumber: string;
+}
+
+export function findDuplicatePunchInFleet(
+  units: FleetUnit[],
+  punchNumber: string,
+  excludeUnitId?: string,
+  excludePosition?: TyrePositionKey
+): DuplicatePunchMatch | null {
+  const cleanPunch = punchNumber.trim().toUpperCase();
+  if (!cleanPunch) return null;
+
+  for (const unit of units) {
+    const activePositions = getActivePositions(unit.axleConfig);
+    for (const pos of activePositions) {
+      if (unit.id === excludeUnitId && pos === excludePosition) continue;
+      const existing = unit.tyres[pos]?.punchNumber?.trim().toUpperCase();
+      if (existing && existing === cleanPunch) {
+        return {
+          unitId: unit.id,
+          unitNumber: unit.unitNumber,
+          position: pos,
+          locationCode: getRegisterLocationCode(pos, unit.axleConfig),
+          punchNumber: cleanPunch,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+export function resolveFitmentPositionKey(
+  rawPosition: string,
+  axleConfig: AxleConfig
+): TyrePositionKey | null {
+  const cleaned = rawPosition
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, ' ')
+    .replace(/_/g, '-');
+  if (!cleaned) return null;
+
+  const active = getActivePositions(axleConfig);
+
+  // 1. Direct match against register location code (e.g., 1-L1, 2-R2, SP1, SP2)
+  for (const pos of active) {
+    if (getRegisterLocationCode(pos, axleConfig).toUpperCase() === cleaned) {
+      return pos;
+    }
+  }
+
+  const compact = cleaned.replace(/[\s-]/g, '');
+
+  // 2. Direct match against TyrePositionKey (e.g., F_LH, R1_RH_OUT, SPARE_1)
+  for (const pos of active) {
+    if (pos.replace(/_/g, '') === compact) {
+      return pos;
+    }
+  }
+
+  // 3. Common shorthand aliases used in Mounting / Demounting "B" reports
+  const tryPick = (candidates: TyrePositionKey[]): TyrePositionKey | null => {
+    for (const c of candidates) {
+      if (active.includes(c)) return c;
+    }
+    return null;
+  };
+
+  if (
+    compact === 'SPARE' ||
+    compact === 'SP' ||
+    compact === 'SP1' ||
+    compact === 'ST1' ||
+    compact === 'SPARE1' ||
+    compact === 'SPARETYRE1'
+  ) {
+    return tryPick(['SPARE_1']);
+  }
+  if (
+    compact === 'SP2' ||
+    compact === 'ST2' ||
+    compact === 'SPARE2' ||
+    compact === 'SPARETYRE2'
+  ) {
+    return tryPick(['SPARE_2', 'SPARE_1']);
+  }
+
+  // Front axle aliases
+  if (
+    compact === 'FLH' ||
+    compact === 'FL' ||
+    compact === 'FL1' ||
+    compact === 'LH' ||
+    compact === 'FRONTLEFT' ||
+    compact === 'STEERLEFT' ||
+    compact === 'STEERLH'
+  ) {
+    return tryPick(['F_LH', 'R1_LH_OUT']);
+  }
+  if (
+    compact === 'FRH' ||
+    compact === 'FR' ||
+    compact === 'FR1' ||
+    compact === 'RH' ||
+    compact === 'FRONTRIGHT' ||
+    compact === 'STEERRIGHT' ||
+    compact === 'STEERRH'
+  ) {
+    return tryPick(['F_RH', 'R1_RH_OUT']);
+  }
+
+  // Rear axle 1 aliases
+  if (
+    compact === 'RLH' ||
+    compact === 'RL' ||
+    compact === 'RLO' ||
+    compact === 'RLHOUT' ||
+    compact === 'RLOUT' ||
+    compact === 'R1LH' ||
+    compact === 'R1L1' ||
+    compact === 'R1LHOUT' ||
+    compact === 'REARLEFT'
+  ) {
+    return tryPick(['R1_LH_OUT']);
+  }
+  if (
+    compact === 'RLI' ||
+    compact === 'RLHIN' ||
+    compact === 'RLIN' ||
+    compact === 'R1L2' ||
+    compact === 'R1LHIN'
+  ) {
+    return tryPick(['R1_LH_IN', 'R1_LH_OUT']);
+  }
+  if (
+    compact === 'RRH' ||
+    compact === 'RR' ||
+    compact === 'RRO' ||
+    compact === 'RRHOUT' ||
+    compact === 'RROUT' ||
+    compact === 'R1RH' ||
+    compact === 'R1R1' ||
+    compact === 'R1RHOUT' ||
+    compact === 'REARRIGHT'
+  ) {
+    return tryPick(['R1_RH_OUT']);
+  }
+  if (
+    compact === 'RRI' ||
+    compact === 'RRHIN' ||
+    compact === 'RRIN' ||
+    compact === 'R1R2' ||
+    compact === 'R1RHIN'
+  ) {
+    return tryPick(['R1_RH_IN', 'R1_RH_OUT']);
+  }
+
+  // Rear axle 2 & 3 aliases
+  if (compact === 'R2LH' || compact === 'R2L1' || compact === 'R2LHOUT') {
+    return tryPick(['R2_LH_OUT']);
+  }
+  if (compact === 'R2L2' || compact === 'R2LHIN') {
+    return tryPick(['R2_LH_IN', 'R2_LH_OUT']);
+  }
+  if (compact === 'R2RH' || compact === 'R2R1' || compact === 'R2RHOUT') {
+    return tryPick(['R2_RH_OUT']);
+  }
+  if (compact === 'R2R2' || compact === 'R2RHIN') {
+    return tryPick(['R2_RH_IN', 'R2_RH_OUT']);
+  }
+  if (compact === 'R3LH' || compact === 'R3L1' || compact === 'R3LHOUT') {
+    return tryPick(['R3_LH_OUT']);
+  }
+  if (compact === 'R3L2' || compact === 'R3LHIN') {
+    return tryPick(['R3_LH_IN', 'R3_LH_OUT']);
+  }
+  if (compact === 'R3RH' || compact === 'R3R1' || compact === 'R3RHOUT') {
+    return tryPick(['R3_RH_OUT']);
+  }
+  if (compact === 'R3R2' || compact === 'R3RHIN') {
+    return tryPick(['R3_RH_IN', 'R3_RH_OUT']);
+  }
+
+  // Also allow axle-number compact codes like 1L1, 2R2
+  const axleMatch = compact.match(/^([1-4])([LR])([12])$/);
+  if (axleMatch) {
+    const targetCode = `${axleMatch[1]}-${axleMatch[2]}${axleMatch[3]}`;
+    for (const pos of active) {
+      if (getRegisterLocationCode(pos, axleConfig).toUpperCase() === targetCode) {
+        return pos;
+      }
+    }
+  }
+
+  return null;
+}
+
+export interface MountingSyncResult {
+  units: FleetUnit[];
+  synced: boolean;
+  unitNumber?: string;
+  locationCode?: string;
+  message: string;
+}
+
+export function applyMountingLogToFleet(
+  units: FleetUnit[],
+  log: Omit<MountingLogRow, 'id' | 'srNo'>,
+  inventoryRows: NewTyreReceiptRow[]
+): MountingSyncResult {
+  const cleanFleet = log.fleetNumber.trim().toUpperCase();
+  if (!cleanFleet) {
+    return {
+      units,
+      synced: false,
+      message: 'No fleet number specified to sync.',
+    };
+  }
+
+  const targetUnit = units.find(
+    (u) => u.unitNumber.trim().toUpperCase() === cleanFleet
+  );
+  if (!targetUnit) {
+    return {
+      units,
+      synced: false,
+      message: `No matching unit "${cleanFleet}" found in Fleet Register.`,
+    };
+  }
+
+  const cleanPunch = log.stsPunchNo.trim().toUpperCase();
+  const posKey = resolveFitmentPositionKey(
+    log.fitmentPosition,
+    targetUnit.axleConfig
+  );
+
+  // For demounting, if the position didn't match, try locating the tyre by punch # on the same unit
+  let effectivePos: TyrePositionKey | null = posKey;
+  if (!effectivePos && log.actionType === 'Demounting' && cleanPunch) {
+    const active = getActivePositions(targetUnit.axleConfig);
+    effectivePos =
+      active.find(
+        (p) =>
+          targetUnit.tyres[p]?.punchNumber?.trim().toUpperCase() === cleanPunch
+      ) ?? null;
+  }
+
+  if (!effectivePos) {
+    return {
+      units,
+      synced: false,
+      unitNumber: targetUnit.unitNumber,
+      message: `Could not match position "${log.fitmentPosition || 'empty'}" on ${targetUnit.unitNumber}.`,
+    };
+  }
+
+  const locCode = getRegisterLocationCode(effectivePos, targetUnit.axleConfig);
+  const logDate = log.date.trim();
+  const logOdo =
+    log.odometerKms !== null &&
+    log.odometerKms !== undefined &&
+    !Number.isNaN(log.odometerKms) &&
+    log.odometerKms >= 0
+      ? log.odometerKms
+      : null;
+  const reasonUp = log.reason.trim().toUpperCase();
+  const remarksTrim = log.remarks.trim();
+
+  if (log.actionType === 'Mounting') {
+    // Prevent registering the same punch number across different vehicles
+    let rotatedFromPos: TyrePositionKey | null = null;
+    if (cleanPunch) {
+      const dup = findDuplicatePunchInFleet(
+        units,
+        cleanPunch,
+        targetUnit.id,
+        effectivePos
+      );
+      if (dup) {
+        if (dup.unitId === targetUnit.id) {
+          // Same-vehicle rotation: move the tyre cleanly from its previous slot
+          rotatedFromPos = dup.position;
+        } else {
+          return {
+            units,
+            synced: false,
+            unitNumber: targetUnit.unitNumber,
+            locationCode: locCode,
+            message: `Skipped ${cleanPunch} for ${targetUnit.unitNumber} (${locCode}): already registered on ${dup.unitNumber} (${dup.locationCode}).`,
+          };
+        }
+      }
+    }
+
+    const rotatedSourceTyre = rotatedFromPos
+      ? targetUnit.tyres[rotatedFromPos]
+      : undefined;
+    const receiptMatch = buildAutoPatchFromReceipt(cleanPunch, inventoryRows);
+    const parsedDot = parseDotToYear(log.dot);
+    const parsedDepth = log.demountingTreadDepth.trim()
+      ? parseDualDepthInput(log.demountingTreadDepth)
+      : null;
+
+    const existingAtTarget = targetUnit.tyres[effectivePos];
+    const isSamePunchAtTarget =
+      cleanPunch &&
+      existingAtTarget?.punchNumber?.trim().toUpperCase() === cleanPunch;
+    const baseRecord: TyreRecord = isSamePunchAtTarget
+      ? { ...existingAtTarget }
+      : rotatedSourceTyre
+        ? { ...rotatedSourceTyre }
+        : {
+            punchNumber: cleanPunch,
+            depthMm: null,
+            dotYear: null,
+            condition: 'Good',
+            remark: '',
+          };
+
+    const nextRecord: TyreRecord = {
+      ...baseRecord,
+      ...(receiptMatch ? receiptMatch.patch : {}),
+      punchNumber: cleanPunch,
+      mountedDate:
+        logDate || receiptMatch?.patch.mountedDate || baseRecord.mountedDate,
+      mountingKms:
+        logOdo !== null ? logOdo : baseRecord.mountingKms ?? null,
+      lastInspectedDate: logDate || baseRecord.lastInspectedDate,
+      mileageKm: logOdo !== null ? logOdo : baseRecord.mileageKm ?? null,
+      condition:
+        reasonUp && reasonUp !== 'NEW' && reasonUp !== 'ROTATION'
+          ? log.reason.trim()
+          : 'Good',
+      remark: [reasonUp, remarksTrim].filter(Boolean).join(' — '),
+    };
+
+    if (parsedDot !== null) {
+      nextRecord.dotYear = parsedDot;
+    }
+    if (parsedDepth && parsedDepth.depthMm !== null) {
+      nextRecord.depthMm = parsedDepth.depthMm;
+      nextRecord.depthOuterMm = parsedDepth.depthOuterMm;
+      nextRecord.depthInnerMm = parsedDepth.depthInnerMm;
+    }
+
+    const nextUnits = units.map((u) => {
+      if (u.id !== targetUnit.id) return u;
+      const nextTyres = { ...u.tyres, [effectivePos]: nextRecord };
+      if (rotatedFromPos) {
+        nextTyres[rotatedFromPos] = {
+          punchNumber: '',
+          depthMm: null,
+          depthOuterMm: null,
+          depthInnerMm: null,
+          dotYear: null,
+          condition: 'Good',
+          remark: `Rotated to ${locCode}${logDate ? ` on ${formatTableDate(logDate)}` : ''}`,
+          lastInspectedDate: logDate || u.lastInspected,
+          mileageKm: logOdo ?? u.odometerKm,
+        };
+      }
+      const nextOdo =
+        logOdo !== null && (u.odometerKm === 0 || logOdo >= u.odometerKm)
+          ? logOdo
+          : u.odometerKm;
+      const nextOdoDate =
+        logDate && logOdo !== null && nextOdo === logOdo
+          ? logDate
+          : u.odometerDate;
+      const nextLastInspected =
+        logDate && (!u.lastInspected || logDate >= u.lastInspected)
+          ? logDate
+          : u.lastInspected;
+      return {
+        ...u,
+        odometerKm: nextOdo,
+        odometerDate: nextOdoDate,
+        lastInspected: nextLastInspected,
+        tyres: nextTyres,
+      };
+    });
+
+    return {
+      units: nextUnits,
+      synced: true,
+      unitNumber: targetUnit.unitNumber,
+      locationCode: locCode,
+      message: rotatedFromPos
+        ? `Rotated ${cleanPunch} on ${targetUnit.unitNumber} to ${locCode} in Fleet Register.`
+        : `Mounted ${cleanPunch || 'tyre'} on ${targetUnit.unitNumber} (${locCode})${receiptMatch ? ' with Receipt "A" specs' : ''} in Fleet Register.`,
+    };
+  }
+
+  // Demounting logic: preserve newer mounted tyres if a different active punch is already installed
+  const currentSlot = targetUnit.tyres[effectivePos];
+  const currentPunch = currentSlot?.punchNumber?.trim().toUpperCase() || '';
+  if (cleanPunch && currentPunch && currentPunch !== cleanPunch) {
+    return {
+      units,
+      synced: false,
+      unitNumber: targetUnit.unitNumber,
+      locationCode: locCode,
+      message: `Skipped demount of ${cleanPunch}: ${targetUnit.unitNumber} (${locCode}) currently has ${currentPunch}.`,
+    };
+  }
+
+  const demountNoteParts = [
+    `Demounted${cleanPunch ? ` ${cleanPunch}` : ''}`,
+    reasonUp ? `(${reasonUp})` : '',
+    log.demountingTreadDepth.trim()
+      ? `Depth ${log.demountingTreadDepth.trim()}`
+      : '',
+    logDate ? `on ${formatTableDate(logDate)}` : '',
+    remarksTrim ? `— ${remarksTrim}` : '',
+  ].filter(Boolean);
+
+  const clearedRecord: TyreRecord = {
+    punchNumber: '',
+    serialNumber: '',
+    tyreSize: '',
+    make: '',
+    pattern: '',
+    depthMm: null,
+    depthOuterMm: null,
+    depthInnerMm: null,
+    dotYear: null,
+    pressurePsi: null,
+    mountedDate: '',
+    mountingKms: null,
+    lastInspectedDate: logDate || currentSlot?.lastInspectedDate || '',
+    mileageKm: logOdo !== null ? logOdo : currentSlot?.mileageKm ?? null,
+    condition: 'Good',
+    remark: demountNoteParts.join(' '),
+  };
+
+  const nextUnits = units.map((u) => {
+    if (u.id !== targetUnit.id) return u;
+    const nextOdo =
+      logOdo !== null && (u.odometerKm === 0 || logOdo >= u.odometerKm)
+        ? logOdo
+        : u.odometerKm;
+    const nextOdoDate =
+      logDate && logOdo !== null && nextOdo === logOdo
+        ? logDate
+        : u.odometerDate;
+    const nextLastInspected =
+      logDate && (!u.lastInspected || logDate >= u.lastInspected)
+        ? logDate
+        : u.lastInspected;
+    return {
+      ...u,
+      odometerKm: nextOdo,
+      odometerDate: nextOdoDate,
+      lastInspected: nextLastInspected,
+      tyres: { ...u.tyres, [effectivePos]: clearedRecord },
+    };
+  });
+
+  return {
+    units: nextUnits,
+    synced: true,
+    unitNumber: targetUnit.unitNumber,
+    locationCode: locCode,
+    message: `Demounted ${cleanPunch || 'tyre'} from ${targetUnit.unitNumber} (${locCode}) and updated Fleet Register.`,
+  };
+}
+
+export function applyMountingLogsBatchToFleet(
+  units: FleetUnit[],
+  logs: Array<Omit<MountingLogRow, 'id' | 'srNo'> & { srNo?: number }>,
+  inventoryRows: NewTyreReceiptRow[]
+): {
+  units: FleetUnit[];
+  syncedCount: number;
+  skippedCount: number;
+  unmatchedUnits: string[];
+} {
+  // Sort chronologically, processing Demounting before Mounting on the same date
+  const ordered = [...logs].sort((a, b) => {
+    const dateCmp = (a.date || '').localeCompare(b.date || '');
+    if (dateCmp !== 0) return dateCmp;
+    if (a.actionType !== b.actionType) {
+      return a.actionType === 'Demounting' ? -1 : 1;
+    }
+    return (a.srNo ?? 0) - (b.srNo ?? 0);
+  });
+
+  let nextUnits = units;
+  let syncedCount = 0;
+  let skippedCount = 0;
+  const unmatchedSet = new Set<string>();
+
+  for (const log of ordered) {
+    const res = applyMountingLogToFleet(nextUnits, log, inventoryRows);
+    nextUnits = res.units;
+    if (res.synced) {
+      syncedCount += 1;
+    } else {
+      skippedCount += 1;
+      const fleet = log.fleetNumber.trim().toUpperCase();
+      if (fleet && !res.unitNumber) {
+        unmatchedSet.add(fleet);
+      }
+    }
+  }
+
+  return {
+    units: nextUnits,
+    syncedCount,
+    skippedCount,
+    unmatchedUnits: Array.from(unmatchedSet),
+  };
+}
+
+

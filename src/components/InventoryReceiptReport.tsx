@@ -1,22 +1,37 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   ChevronDown,
   Download,
   PackagePlus,
   Plus,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { NewTyreReceiptRow } from '../types/fleet';
+import {
+  InventoryDraft,
+  MountingDraft,
+  normalizePunchNumber,
+} from '../utils/reportImport';
 import { formatTableDate } from '../utils/tyreUtils';
+import { ImportMode, ImportReportModal } from './ImportReportModal';
 import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
+import { TableScrollShell } from './TableScrollShell';
 
 interface InventoryReceiptReportProps {
   rows: NewTyreReceiptRow[];
-  onAddRow: (row: Omit<NewTyreReceiptRow, 'id' | 'srNo'>) => void;
+  existingMountingCount: number;
+  onAddRow: (row: InventoryDraft) => void;
   onUpdateRow: (id: string, patch: Partial<NewTyreReceiptRow>) => void;
   onDeleteRow: (id: string) => void;
+  onImportBoth: (
+    inventoryRows: InventoryDraft[],
+    mountingRows: MountingDraft[],
+    mode: ImportMode
+  ) => void;
   onPrint: (orientation: PrintOrientation) => void;
 }
 
@@ -93,9 +108,11 @@ const EMPTY_DRAFT: Omit<NewTyreReceiptRow, 'id' | 'srNo'> = {
 
 export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
   rows,
+  existingMountingCount,
   onAddRow,
   onUpdateRow,
   onDeleteRow,
+  onImportBoth,
   onPrint,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -106,7 +123,13 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
   } | null>(null);
   const [draftVal, setDraftVal] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [newDraft, setNewDraft] = useState(EMPTY_DRAFT);
+  const [addError, setAddError] = useState('');
+  const [editError, setEditError] = useState('');
+  const [invalidPunchRowId, setInvalidPunchRowId] = useState<string | null>(
+    null
+  );
 
   const manufacturers = useMemo(() => {
     const set = new Set<string>();
@@ -176,6 +199,25 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
       field === 'mfgSerialNo'
         ? draftVal.trim().toUpperCase()
         : draftVal.trim();
+
+    if (field === 'stsPunchNo' && val) {
+      const normalized = normalizePunchNumber(val);
+      const exists = rows.some(
+        (r) => r.id !== id && normalizePunchNumber(r.stsPunchNo) === normalized
+      );
+      if (exists) {
+        setEditError(
+          `Duplicate punch number "${normalized}" is not allowed in the Receipt table.`
+        );
+        setInvalidPunchRowId(id);
+        setEditingCell(null);
+        setDraftVal('');
+        return;
+      }
+    }
+
+    setEditError('');
+    setInvalidPunchRowId((prev) => (prev === id ? null : prev));
     onUpdateRow(id, { [field]: val });
     setEditingCell(null);
     setDraftVal('');
@@ -188,11 +230,22 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
 
   const handleSubmitNew = (e: React.FormEvent) => {
     e.preventDefault();
+    const punchKey = normalizePunchNumber(newDraft.stsPunchNo);
+    if (
+      punchKey &&
+      rows.some((r) => normalizePunchNumber(r.stsPunchNo) === punchKey)
+    ) {
+      setAddError(
+        `Punch number "${punchKey}" already exists in the Receipt table.`
+      );
+      return;
+    }
+    setAddError('');
     onAddRow({
       ...newDraft,
       branchPlant: newDraft.branchPlant.trim().toUpperCase() || 'PLS00015',
       partNo: newDraft.partNo.trim().toUpperCase(),
-      stsPunchNo: newDraft.stsPunchNo.trim().toUpperCase(),
+      stsPunchNo: punchKey,
       manufacturer: newDraft.manufacturer.trim().toUpperCase(),
       mfgSerialNo: newDraft.mfgSerialNo.trim().toUpperCase(),
       tyreSize: newDraft.tyreSize.trim().toUpperCase(),
@@ -253,7 +306,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col flex-1 min-h-0 gap-4">
       {/* Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="soft-pill inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900">
@@ -358,6 +411,15 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
+            onClick={() => setShowImportModal(true)}
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#667A00]" />
+            Import
+          </button>
+
+          <button
+            type="button"
             onClick={() => exportReceiptsToCsv(filteredRows)}
             className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
           >
@@ -369,7 +431,10 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowAddModal(true)}
+            onClick={() => {
+              setAddError('');
+              setShowAddModal(true);
+            }}
             className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 bg-[#E7F53D] border border-[#cfe022] shadow-[0_8px_18px_-6px_rgba(148,168,14,0.5)] hover:bg-[#d8e829] rounded-full cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
@@ -378,9 +443,29 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
         </div>
       </div>
 
+      {/* Duplicate Punch Inline Edit Warning */}
+      {editError && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-700">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{editError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setEditError('');
+              setInvalidPunchRowId(null);
+            }}
+            className="text-red-600 hover:text-red-900 font-bold cursor-pointer"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* Rounded White Table matching Register App Color System */}
-      <div className="soft-card overflow-hidden">
-        <div className="px-4 py-2.5 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-2">
+      <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
+        <div className="px-4 py-2.5 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-2 shrink-0">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
             New Tyre Receipt (Inventory Input &ldquo;A&rdquo; Report)
           </h3>
@@ -389,7 +474,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
           </span>
         </div>
 
-        <div className="overflow-auto max-h-[68vh] matrix-scroll">
+        <TableScrollShell>
           <table className="w-full border-collapse text-xs text-slate-800">
             <thead className="sticky top-0 z-20">
               <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
@@ -477,38 +562,72 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       mono: true,
                       className: 'text-[11px] whitespace-nowrap tabular-nums',
                     })}
-                    <td
-                      onClick={() => {
-                        if (
-                          editingCell?.id !== row.id ||
-                          editingCell.field !== 'stsPunchNo'
-                        ) {
-                          startEdit(row, 'stsPunchNo');
-                        }
-                      }}
-                      title="Click to edit inline"
-                      className="border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center cursor-text hover:bg-[#F7FAE0] whitespace-nowrap"
-                    >
-                      {editingCell?.id === row.id &&
-                      editingCell.field === 'stsPunchNo' ? (
-                        <input
-                          autoFocus
-                          type="text"
-                          value={draftVal}
-                          onChange={(e) => setDraftVal(e.target.value)}
-                          onBlur={commitEdit}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') commitEdit();
-                            if (e.key === 'Escape') cancelEdit();
+                    {(() => {
+                      const isEditingPunch =
+                        editingCell?.id === row.id &&
+                        editingCell.field === 'stsPunchNo';
+                      const normalizedDraft = normalizePunchNumber(draftVal);
+                      const isLiveDup =
+                        isEditingPunch &&
+                        normalizedDraft !== '' &&
+                        rows.some(
+                          (r) =>
+                            r.id !== row.id &&
+                            normalizePunchNumber(r.stsPunchNo) ===
+                              normalizedDraft
+                        );
+                      const isInvalid =
+                        !isEditingPunch && invalidPunchRowId === row.id;
+                      const showRed = isLiveDup || isInvalid;
+                      return (
+                        <td
+                          onClick={() => {
+                            if (!isEditingPunch) {
+                              startEdit(row, 'stsPunchNo');
+                            }
                           }}
-                          className="w-full min-w-[82px] px-1.5 py-0.5 text-center text-xs font-mono bg-white border border-[#b5c60f] rounded outline-none"
-                        />
-                      ) : (
-                        <span className="font-mono text-[11px] font-extrabold text-slate-950 bg-[#E7F53D]/45 px-2 py-0.5 rounded-md inline-block">
-                          {row.stsPunchNo || '—'}
-                        </span>
-                      )}
-                    </td>
+                          title={
+                            showRed
+                              ? 'Duplicate punch number — click to change'
+                              : 'Click to edit inline'
+                          }
+                          className={`border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center cursor-text whitespace-nowrap transition-colors ${
+                            showRed
+                              ? 'bg-red-100 ring-2 ring-inset ring-red-400'
+                              : 'hover:bg-[#F7FAE0]'
+                          }`}
+                        >
+                          {isEditingPunch ? (
+                            <input
+                              autoFocus
+                              type="text"
+                              value={draftVal}
+                              onChange={(e) => setDraftVal(e.target.value)}
+                              onBlur={commitEdit}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') commitEdit();
+                                if (e.key === 'Escape') cancelEdit();
+                              }}
+                              className={`w-full min-w-[82px] px-1.5 py-0.5 text-center text-xs font-mono rounded outline-none border ${
+                                isLiveDup
+                                  ? 'bg-red-100 border-red-500 text-red-900 font-bold'
+                                  : 'bg-white border-[#b5c60f]'
+                              }`}
+                            />
+                          ) : (
+                            <span
+                              className={`font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-md inline-block ${
+                                isInvalid
+                                  ? 'bg-red-200/80 text-red-900'
+                                  : 'text-slate-950 bg-[#E7F53D]/45'
+                              }`}
+                            >
+                              {row.stsPunchNo || '—'}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })()}
                     {renderEditableCell(
                       row,
                       'manufacturer',
@@ -560,22 +679,22 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
               )}
             </tbody>
           </table>
-        </div>
+        </TableScrollShell>
       </div>
 
       {/* Add Receipt Modal */}
       {showAddModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-[2px]"
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-2xl bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
-            <div className="px-6 py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between">
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Add New Tyre Receipt
@@ -593,7 +712,17 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSubmitNew} className="p-6 space-y-4">
+            <form
+              onSubmit={handleSubmitNew}
+              className="flex flex-col flex-1 min-h-0"
+            >
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto matrix-scroll flex-1 min-h-0">
+              {addError && (
+                <div className="flex items-center gap-2 px-3.5 py-2.5 rounded-xl border border-red-200 bg-red-50 text-xs font-semibold text-red-700">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <span>{addError}</span>
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
@@ -772,8 +901,9 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                   />
                 </div>
               </div>
+              </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#e7ecc4] bg-[#FBFDF1] shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
@@ -791,6 +921,18 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Import Spreadsheet Modal (supports dual-sheet Report A & B workbooks) */}
+      {showImportModal && (
+        <ImportReportModal
+          activeReport="inventory"
+          existingInventoryPunchNumbers={rows.map((r) => r.stsPunchNo)}
+          existingInventoryCount={rows.length}
+          existingMountingCount={existingMountingCount}
+          onImportBoth={onImportBoth}
+          onClose={() => setShowImportModal(false)}
+        />
       )}
     </div>
   );

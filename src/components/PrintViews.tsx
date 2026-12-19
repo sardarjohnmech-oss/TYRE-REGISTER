@@ -4,6 +4,7 @@ import {
   FleetUnit,
   MountingLogRow,
   NewTyreReceiptRow,
+  OrderReceiptRow,
   TyrePositionKey,
 } from '../types/fleet';
 import {
@@ -17,6 +18,7 @@ import {
   getTyreSeverity,
   getUnitAlertSummary,
   getUnitNotifications,
+  hasTyreRecordData,
   inferMountedDate,
   inferMountingKms,
   inferTyreMake,
@@ -25,14 +27,22 @@ import {
 } from '../utils/tyreUtils';
 
 import { PrintOrientation } from './PrintMenuButton';
+import { InstalledDevicesBadges } from './DeviceBadges';
 
 interface PrintViewsProps {
-  mode: 'matrix' | 'unit' | 'inventory' | 'mounting';
+  mode:
+    | 'matrix'
+    | 'unit'
+    | 'allUnits'
+    | 'inventory'
+    | 'mounting'
+    | 'orderReceipt';
   orientation: PrintOrientation;
   units: FleetUnit[];
   selectedUnit: FleetUnit;
   inventoryRows: NewTyreReceiptRow[];
   mountingRows: MountingLogRow[];
+  orderReceiptRows: OrderReceiptRow[];
 }
 
 export const PrintViews: React.FC<PrintViewsProps> = ({
@@ -42,18 +52,26 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
   selectedUnit,
   inventoryRows,
   mountingRows,
+  orderReceiptRows,
 }) => {
   const pageStyle = (
     <style>{`@media print { @page { size: ${orientation}; margin: 7mm; } }`}</style>
   );
 
-  if (mode === 'unit') {
+  if (mode === 'unit' || mode === 'allUnits') {
     const isPortrait = orientation === 'portrait';
-    const { axleConfig } = selectedUnit;
+    const targetUnits = mode === 'allUnits' ? units : [selectedUnit];
+
+    const renderUnitReportSheet = (
+      unit: FleetUnit,
+      unitIndex: number,
+      totalUnits: number
+    ) => {
+    const { axleConfig } = unit;
     const activePositions = getActivePositions(axleConfig);
-    const defaultSpec = getDefaultTyreSpec(selectedUnit.category);
-    const notifications = getUnitNotifications(selectedUnit);
-    const { redCount, yellowCount } = getUnitAlertSummary(selectedUnit);
+    const defaultSpec = getDefaultTyreSpec(unit.category);
+    const notifications = getUnitNotifications(unit);
+    const { redCount, yellowCount } = getUnitAlertSummary(unit);
 
     const allRearAxles: Array<{
       key: string;
@@ -91,7 +109,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
     const rearAxles = allRearAxles.slice(0, axleConfig.rearAxleCount);
 
     const renderPrintTyre = (pos: TyrePositionKey, label: string) => {
-      const tyre = selectedUnit.tyres[pos];
+      const tyre = unit.tyres[pos];
       const severity = getTyreSeverity(tyre);
       const expired = isDotExpired(tyre?.dotYear);
 
@@ -128,7 +146,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                   groove: '#161D28',
                 };
 
-      const gradId = `print-tread-${pos}-${severity}`;
+      const gradId = `print-tread-${unitIndex}-${pos}-${severity}`;
 
       return (
         <div
@@ -230,7 +248,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
     };
 
     const renderPrintSpare = (pos: TyrePositionKey, label: string) => {
-      const tyre = selectedUnit.tyres[pos];
+      const tyre = unit.tyres[pos];
       const severity = getTyreSeverity(tyre);
       const expired = isDotExpired(tyre?.dotYear);
 
@@ -312,6 +330,12 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
 
     const schematicCard = (
       <div className="bg-white border border-slate-200 rounded-2xl p-3 print-avoid-break">
+        <InstalledDevicesBadges
+          wheelySafe={unit.wheelySafeInstalled}
+          tpms={unit.tpmsInstalled}
+          size="sm"
+          className="mb-2 justify-center"
+        />
         <div className="flex flex-col items-center space-y-2.5">
           {axleConfig.hasFrontAxle && (
             <div className="w-full flex items-center gap-1.5">
@@ -389,7 +413,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                 LAST INSPECTED
               </span>
               <div className="text-xs font-bold text-slate-900 mt-0.5 tabular-nums">
-                {formatDisplayDate(selectedUnit.lastInspected)}
+                {formatDisplayDate(unit.lastInspected)}
               </div>
             </div>
 
@@ -403,13 +427,13 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                 <div>
                   <span className="font-semibold">Date:</span>{' '}
                   <span className="tabular-nums">
-                    {formatDisplayDate(selectedUnit.odometerDate)}
+                    {formatDisplayDate(unit.odometerDate)}
                   </span>
                 </div>
                 <div className="font-mono text-[9.5px] text-slate-600 tabular-nums">
                   Last Insp kms:{' '}
                   <span className="font-bold text-slate-900">
-                    {selectedUnit.odometerKm.toLocaleString()} km
+                    {unit.odometerKm.toLocaleString()} km
                   </span>
                 </div>
               </div>
@@ -498,7 +522,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
 
         <div className={isPortrait ? 'grid grid-cols-2 gap-2' : 'space-y-2'}>
           {activePositions.map((pos) => {
-            const tyre = selectedUnit.tyres[pos];
+            const tyre = unit.tyres[pos];
             const severity = getTyreSeverity(tyre);
             const expired = isDotExpired(tyre?.dotYear);
             const posCode = getRegisterLocationCode(pos, axleConfig);
@@ -506,8 +530,8 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
             const displaySize = tyre?.tyreSize || defaultSpec.tyreSize;
             const displayPsi = tyre?.pressurePsi ?? defaultSpec.pressurePsi;
             const displayDate =
-              tyre?.lastInspectedDate || selectedUnit.lastInspected;
-            const displayMileage = tyre?.mileageKm ?? selectedUnit.odometerKm;
+              tyre?.lastInspectedDate || unit.lastInspected;
+            const displayMileage = tyre?.mileageKm ?? unit.odometerKm;
 
             const rightBarClass =
               severity === 'red'
@@ -679,11 +703,16 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
 
     return (
       <div
-        className={`hidden print:block bg-[#F6F8EB] text-slate-900 rounded-2xl ${
+        key={unit.id}
+        style={
+          unitIndex < totalUnits - 1
+            ? { breakAfter: 'page', pageBreakAfter: 'always' }
+            : undefined
+        }
+        className={`bg-[#F6F8EB] text-slate-900 rounded-2xl ${
           isPortrait ? 'p-3' : 'p-3.5'
         }`}
       >
-        {pageStyle}
         {/* Top Unit Header Banner matching App Design */}
         <div className="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 mb-2.5 flex items-center justify-between gap-3 print-avoid-break">
           <div className="min-w-0">
@@ -692,14 +721,14 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                 TYRE REGISTER
               </span>
               <h1 className="text-lg font-extrabold tracking-tight text-slate-900 font-mono">
-                {selectedUnit.unitNumber}
+                {unit.unitNumber}
               </h1>
               <span className="text-[10px] font-semibold text-slate-500">
                 {axleConfig.profileLabel}
               </span>
             </div>
             <p className="text-[10px] font-semibold text-slate-600 uppercase tracking-wide mt-0.5">
-              {selectedUnit.description}
+              {unit.description}
             </p>
           </div>
 
@@ -717,6 +746,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
               <span>Yellow</span>
             </div>
             <span className="text-[9px] font-medium text-slate-400 pl-1.5 whitespace-nowrap">
+              {totalUnits > 1 ? `Vehicle ${unitIndex + 1}/${totalUnits} · ` : ''}
               {isPortrait ? 'Portrait' : 'Landscape'} ·{' '}
               {new Date().toLocaleDateString('en-GB')}
             </span>
@@ -729,12 +759,12 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
               <div className="col-span-6">{schematicCard}</div>
               <div className="col-span-6">{metaCard}</div>
             </div>
-            {selectedUnit.remark && (
+            {unit.remark && (
               <div className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[9.5px] text-slate-600 print-avoid-break">
                 <span className="font-bold text-slate-800 uppercase mr-1.5">
                   Unit Remark:
                 </span>
-                {selectedUnit.remark}
+                {unit.remark}
               </div>
             )}
             {flowSection}
@@ -744,17 +774,27 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
             <div className="col-span-5 space-y-2.5">
               {schematicCard}
               {metaCard}
-              {selectedUnit.remark && (
+              {unit.remark && (
                 <div className="bg-white border border-slate-200 rounded-xl px-3 py-1.5 text-[9.5px] text-slate-600 print-avoid-break">
                   <span className="font-bold text-slate-800 uppercase mr-1.5">
                     Unit Remark:
                   </span>
-                  {selectedUnit.remark}
+                  {unit.remark}
                 </div>
               )}
             </div>
             <div className="col-span-7">{flowSection}</div>
           </div>
+        )}
+      </div>
+    );
+    };
+
+    return (
+      <div className="hidden print:block">
+        {pageStyle}
+        {targetUnits.map((u, idx) =>
+          renderUnitReportSheet(u, idx, targetUnits.length)
         )}
       </div>
     );
@@ -867,6 +907,133 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  }
+
+  // New Tyre Order Receipt Print View
+  if (mode === 'orderReceipt') {
+    const isPortrait = orientation === 'portrait';
+    const cellPad = isPortrait ? 'px-1 py-0.5' : 'px-2 py-1';
+    const headPad = isPortrait ? 'px-1 py-1' : 'px-2 py-1.5';
+    const mountedOrderPunchSet = new Set(
+      mountingRows
+        .filter((m) => m.actionType === 'Mounting')
+        .map((m) => m.stsPunchNo.trim().toUpperCase())
+        .filter(Boolean)
+    );
+
+    return (
+      <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+        {pageStyle}
+        <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+          <div className="flex items-center gap-2.5">
+            <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+              ORDER RECEIPT
+            </div>
+            <div>
+              <h1 className="text-[11px] font-extrabold text-slate-900 leading-tight uppercase tracking-wide">
+                New Tyre Order Receipt Table
+              </h1>
+              <div className="text-[8.5px] text-slate-500 font-medium leading-tight">
+                {orderReceiptRows.length} entries ·{' '}
+                {isPortrait ? 'Portrait View' : 'Landscape View'}
+              </div>
+            </div>
+          </div>
+          <span className="text-[8.5px] font-medium text-slate-500">
+            Printed {new Date().toLocaleDateString('en-GB')}
+          </span>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+          <table
+            className={`w-full border-collapse text-slate-800 ${
+              isPortrait ? 'text-[6.8px]' : 'text-[8.5px]'
+            }`}
+          >
+            <thead className="[display:table-header-group]">
+              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+                {[
+                  'TYRE PUNCH NO',
+                  'TYRE SIZE',
+                  'PURCHASE DATE',
+                  'LPO BRANCH LOCATION',
+                  'OP NO',
+                  'OP FLEET',
+                  'MAKE',
+                  'PATTERN',
+                  'DOT CODE',
+                ].map((label, i, arr) => (
+                  <th
+                    key={label}
+                    className={`${i < arr.length - 1 ? 'border-r border-slate-400/50' : ''} ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {orderReceiptRows.map((row) => {
+                const isMounted = Boolean(
+                  row.tyrePunchNo.trim() &&
+                    mountedOrderPunchSet.has(row.tyrePunchNo.trim().toUpperCase())
+                );
+                return (
+                <tr
+                  key={row.id}
+                  className={`break-inside-avoid ${
+                    isMounted ? 'bg-emerald-100/80' : 'bg-white'
+                  }`}
+                >
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
+                    <span
+                      className={`font-mono font-extrabold px-1.5 py-0.5 rounded inline-block ${
+                        isMounted
+                          ? 'text-emerald-950 bg-emerald-200/80 border border-emerald-300'
+                          : 'text-slate-950 bg-[#E7F53D]/45'
+                      }`}
+                    >
+                      {row.tyrePunchNo || '—'}
+                    </span>
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                    {row.tyreSize || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
+                    {formatTableDate(row.purchaseDate)}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono font-semibold whitespace-nowrap`}>
+                    {row.lpoBranchLocation || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.opNo || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
+                    {row.opFleet ? (
+                      <span className="font-mono font-bold text-slate-900 bg-[#F2F6D5] border border-[#dce87a] px-1.5 py-0.5 rounded inline-block">
+                        {row.opFleet}
+                      </span>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-semibold whitespace-nowrap`}>
+                    {row.make || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.pattern || '—'}
+                  </td>
+                  <td className={`border-b border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}>
+                    {row.dotCode || '—'}
+                  </td>
+                </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -1175,18 +1342,33 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                   const isFirst = idx === 0;
                   const isLast = idx === activePositions.length - 1;
                   const tyre = u.tyres[pos];
+                  const hasData = hasTyreRecordData(tyre);
+                  const hasInspectedDate = Boolean(tyre?.lastInspectedDate);
                   const sev = getTyreSeverity(tyre);
-                  const expired = isDotExpired(tyre?.dotYear);
-                  const readingKm = tyre?.mileageKm ?? u.odometerKm;
+                  const expired = hasData && isDotExpired(tyre?.dotYear);
+                  const readingKm =
+                    tyre?.mileageKm !== undefined
+                      ? tyre.mileageKm
+                      : hasInspectedDate
+                        ? u.odometerKm
+                        : null;
                   const mountingKm =
-                    tyre?.mountingKms ?? inferMountingKms(readingKm);
+                    tyre?.mountingKms !== undefined
+                      ? tyre.mountingKms
+                      : hasInspectedDate
+                        ? inferMountingKms(readingKm)
+                        : null;
                   const mountedDate =
                     tyre?.mountedDate ||
-                    inferMountedDate(
-                      tyre?.lastInspectedDate || u.lastInspected
-                    );
+                    (hasInspectedDate
+                      ? inferMountedDate(tyre?.lastInspectedDate)
+                      : '');
                   const airPressure =
-                    tyre?.pressurePsi ?? defaultSpec.pressurePsi;
+                    tyre?.pressurePsi !== undefined
+                      ? tyre.pressurePsi
+                      : hasInspectedDate
+                        ? defaultSpec.pressurePsi
+                        : null;
                   const rowBottomBorder = isLast
                     ? 'border-b-2 border-b-slate-400/80'
                     : 'border-b border-b-slate-200';
@@ -1257,6 +1439,12 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                                 {u.remark}
                               </div>
                             )}
+                            <InstalledDevicesBadges
+                              wheelySafe={u.wheelySafeInstalled}
+                              tpms={u.tpmsInstalled}
+                              size="xs"
+                              className="mt-1 justify-center"
+                            />
                           </td>
                         </>
                       )}
@@ -1274,23 +1462,27 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono text-slate-600 whitespace-nowrap`}
                       >
-                        {tyre?.serialNumber || 'NIL'}
+                        {tyre?.serialNumber || '—'}
                       </td>
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
                       >
-                        {tyre?.tyreSize || defaultSpec.tyreSize}
+                        {tyre?.tyreSize ||
+                          (hasInspectedDate ? defaultSpec.tyreSize : '—')}
                       </td>
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}
                       >
-                        {tyre?.make || inferTyreMake(tyre?.punchNumber)}
+                        {tyre?.make ||
+                          (hasData ? inferTyreMake(tyre?.punchNumber) : '—')}
                       </td>
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
                       >
                         {tyre?.pattern ||
-                          inferTyrePattern(tyre?.punchNumber, u.category)}
+                          (hasData
+                            ? inferTyrePattern(tyre?.punchNumber, u.category)
+                            : '—')}
                       </td>
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono whitespace-nowrap`}
@@ -1343,9 +1535,9 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center whitespace-nowrap text-slate-700`}
                       >
-                        {formatTableDate(
-                          tyre?.lastInspectedDate || u.lastInspected
-                        )}
+                        {tyre?.lastInspectedDate
+                          ? formatTableDate(tyre.lastInspectedDate)
+                          : '—'}
                       </td>
                       <td
                         className={`${rowBottomBorder} border-r border-slate-200 ${cellPad} text-center font-mono tabular-nums whitespace-nowrap`}

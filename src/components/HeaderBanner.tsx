@@ -2,11 +2,11 @@ import React from 'react';
 
 export const HeaderBanner: React.FC = () => {
   return (
-    <header className="w-full mb-4">
+    <header className="w-full mb-3 shrink-0">
       <div className="tyre-track relative w-full h-[76px] sm:h-[88px] rounded-full bg-[#E7F53D] shadow-[0_10px_26px_-10px_rgba(132,158,12,0.45)] flex items-center overflow-hidden border border-[#d4e325]">
         {/* Full-width Title Layer wiped/revealed by the rolling wheel center */}
-        <div className="tyre-text-wipe relative z-10 w-full h-full flex items-center justify-center px-16 sm:px-24 select-none pointer-events-none">
-          <h1 className="font-display font-black text-3xl sm:text-[46px] uppercase tracking-[0.05em] leading-none flex items-center gap-3 sm:gap-4 whitespace-nowrap">
+        <div className="tyre-text-wipe relative z-10 w-full h-full flex items-center justify-center pl-3 pr-[72px] sm:px-24 select-none pointer-events-none">
+          <h1 className="font-display font-black text-[clamp(19px,6.4cqw,30px)] sm:text-[46px] uppercase tracking-[0.025em] sm:tracking-[0.05em] leading-none flex items-center gap-2.5 sm:gap-4 whitespace-nowrap">
             <span
               className="text-[#090D16]"
               style={{

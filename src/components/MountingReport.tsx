@@ -4,19 +4,33 @@ import {
   ChevronDown,
   Download,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { MountingActionType, MountingLogRow } from '../types/fleet';
+import { InventoryDraft, MountingDraft } from '../utils/reportImport';
 import { formatTableDate } from '../utils/tyreUtils';
+import { ImportMode, ImportReportModal } from './ImportReportModal';
 import { PrintMenuButton, PrintOrientation } from './PrintMenuButton';
+import { TableScrollShell } from './TableScrollShell';
 
 interface MountingReportProps {
   rows: MountingLogRow[];
-  onAddRow: (row: Omit<MountingLogRow, 'id' | 'srNo'>) => void;
+  fleetUnitNumbers: string[];
+  existingInventoryPunchNumbers: string[];
+  existingInventoryCount: number;
+  onAddRow: (row: MountingDraft) => void;
   onUpdateRow: (id: string, patch: Partial<MountingLogRow>) => void;
   onDeleteRow: (id: string) => void;
+  onSyncAllToRegister: () => void;
+  onImportBoth: (
+    inventoryRows: InventoryDraft[],
+    mountingRows: MountingDraft[],
+    mode: ImportMode
+  ) => void;
   onPrint: (orientation: PrintOrientation) => void;
 }
 
@@ -102,9 +116,14 @@ const EMPTY_DRAFT: Omit<MountingLogRow, 'id' | 'srNo'> = {
 
 export const MountingReport: React.FC<MountingReportProps> = ({
   rows,
+  fleetUnitNumbers,
+  existingInventoryPunchNumbers,
+  existingInventoryCount,
   onAddRow,
   onUpdateRow,
   onDeleteRow,
+  onSyncAllToRegister,
+  onImportBoth,
   onPrint,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -117,6 +136,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
   } | null>(null);
   const [draftVal, setDraftVal] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showImportModal, setShowImportModal] = useState(false);
   const [newDraft, setNewDraft] = useState(EMPTY_DRAFT);
   const [newOdometerStr, setNewOdometerStr] = useState('');
 
@@ -281,7 +301,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col flex-1 min-h-0 gap-4">
       {/* Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="soft-pill inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900">
@@ -398,8 +418,9 @@ export const MountingReport: React.FC<MountingReportProps> = ({
             </div>
           </div>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Log every mounting, demounting, rotation, and scrap replacement with
-            odometer reading, position, dual tread depth, DOT, and remarks.
+            Log mounting, demounting, rotation, and scrap events — matched
+            units auto-sync to the Fleet Register with odometer, position, DOT,
+            and Receipt &ldquo;A&rdquo; tyre specs.
           </p>
         </div>
       </div>
@@ -418,6 +439,25 @@ export const MountingReport: React.FC<MountingReportProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={onSyncAllToRegister}
+            title="Sync all matched mounting & demounting rows into the Fleet Register"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#667A00]" />
+            Sync to Register
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowImportModal(true)}
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+          >
+            <Upload className="w-3.5 h-3.5 text-[#667A00]" />
+            Import
+          </button>
+
           <button
             type="button"
             onClick={() => exportMountingToCsv(filteredRows)}
@@ -441,8 +481,8 @@ export const MountingReport: React.FC<MountingReportProps> = ({
       </div>
 
       {/* Rounded White Table matching Register App Color System */}
-      <div className="soft-card overflow-hidden">
-        <div className="px-4 py-2.5 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-2">
+      <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
+        <div className="px-4 py-2.5 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-2 shrink-0">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
             Tyre Mounting &amp; Demounting &ldquo;B&rdquo; Report
           </h3>
@@ -451,7 +491,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
           </span>
         </div>
 
-        <div className="overflow-auto max-h-[68vh] matrix-scroll">
+        <TableScrollShell>
           <table className="w-full border-collapse text-xs text-slate-800">
             <thead className="sticky top-0 z-20">
               <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
@@ -707,22 +747,22 @@ export const MountingReport: React.FC<MountingReportProps> = ({
               )}
             </tbody>
           </table>
-        </div>
+        </TableScrollShell>
       </div>
 
       {/* Add Mounting / Demounting Entry Modal */}
       {showAddModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[2px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-[2px]"
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-2xl bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
-            <div className="px-6 py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between">
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Add Mounting / Demounting Entry
@@ -740,7 +780,11 @@ export const MountingReport: React.FC<MountingReportProps> = ({
               </button>
             </div>
 
-            <form onSubmit={handleSubmitNew} className="p-6 space-y-4">
+            <form
+              onSubmit={handleSubmitNew}
+              className="flex flex-col flex-1 min-h-0"
+            >
+              <div className="p-4 sm:p-6 space-y-4 overflow-y-auto matrix-scroll flex-1 min-h-0">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
@@ -777,13 +821,19 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                   <input
                     required
                     type="text"
+                    list="mount-fleet-unit-options"
                     value={newDraft.fleetNumber}
                     onChange={(e) =>
                       setNewDraft({ ...newDraft, fleetNumber: e.target.value })
                     }
-                    placeholder="VP-487"
+                    placeholder="VT-699"
                     className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
                   />
+                  <datalist id="mount-fleet-unit-options">
+                    {fleetUnitNumbers.map((unitNo) => (
+                      <option key={unitNo} value={unitNo} />
+                    ))}
+                  </datalist>
                 </div>
 
                 <div>
@@ -857,6 +907,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                   </label>
                   <input
                     type="text"
+                    list="mount-fitment-position-options"
                     value={newDraft.fitmentPosition}
                     onChange={(e) =>
                       setNewDraft({
@@ -867,6 +918,29 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                     placeholder="FLH / 1-L1 / SPARE"
                     className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
                   />
+                  <datalist id="mount-fitment-position-options">
+                    {[
+                      'FLH',
+                      'FRH',
+                      'RLH',
+                      'RRH',
+                      '1-L1',
+                      '1-R1',
+                      '2-L1',
+                      '2-L2',
+                      '2-R1',
+                      '2-R2',
+                      '3-L1',
+                      '3-L2',
+                      '3-R1',
+                      '3-R2',
+                      'SPARE',
+                      'SP1',
+                      'SP2',
+                    ].map((code) => (
+                      <option key={code} value={code} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-600 uppercase mb-1">
@@ -915,8 +989,9 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                   />
                 </div>
               </div>
+              </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#e7ecc4] bg-[#FBFDF1] shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
@@ -934,6 +1009,18 @@ export const MountingReport: React.FC<MountingReportProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Import Spreadsheet Modal (supports dual-sheet Report A & B workbooks) */}
+      {showImportModal && (
+        <ImportReportModal
+          activeReport="mounting"
+          existingInventoryPunchNumbers={existingInventoryPunchNumbers}
+          existingInventoryCount={existingInventoryCount}
+          existingMountingCount={rows.length}
+          onImportBoth={onImportBoth}
+          onClose={() => setShowImportModal(false)}
+        />
       )}
     </div>
   );

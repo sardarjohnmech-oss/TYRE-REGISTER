@@ -1,7 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, X, XCircle } from 'lucide-react';
-import { FleetUnit, TyrePositionKey, TyreRecord } from '../types/fleet';
 import {
+  FleetUnit,
+  NewTyreReceiptRow,
+  TyrePositionKey,
+  TyreRecord,
+} from '../types/fleet';
+import {
+  buildAutoPatchFromReceipt,
+  findDuplicatePunchInFleet,
   getDefaultTyreSpec,
   getPositionDisplayLabel,
   getResolvedTyreDepths,
@@ -11,7 +18,9 @@ import {
 
 interface TyreInspectModalProps {
   unit: FleetUnit;
+  allUnits: FleetUnit[];
   position: TyrePositionKey;
+  inventoryRows: NewTyreReceiptRow[];
   onClose: () => void;
   onSave: (position: TyrePositionKey, record: TyreRecord) => void;
 }
@@ -30,17 +39,32 @@ const CONDITION_PRESETS = [
 
 export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
   unit,
+  allUnits,
   position,
+  inventoryRows,
   onClose,
   onSave,
 }) => {
   const existing = unit.tyres[position];
+  const hasInspectedDate = Boolean(existing?.lastInspectedDate);
   const defaultSpec = getDefaultTyreSpec(unit.category);
 
   const [punchNumber, setPunchNumber] = useState(existing?.punchNumber ?? '');
   const [tyreSize, setTyreSize] = useState(
-    existing?.tyreSize ?? defaultSpec.tyreSize
+    existing?.tyreSize ?? (hasInspectedDate ? defaultSpec.tyreSize : '')
   );
+  const [matchedMeta, setMatchedMeta] = useState<{
+    serialNumber?: string;
+    make?: string;
+    pattern?: string;
+    mountedDate?: string;
+    label?: string;
+  }>({
+    serialNumber: existing?.serialNumber,
+    make: existing?.make,
+    pattern: existing?.pattern,
+    mountedDate: existing?.mountedDate,
+  });
   const resolvedDepths = getResolvedTyreDepths(existing);
   const [depthOuterStr, setDepthOuterStr] = useState(
     resolvedDepths.outer !== null && resolvedDepths.outer !== undefined
@@ -55,15 +79,50 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
   const [pressureStr, setPressureStr] = useState(
     existing?.pressurePsi !== null && existing?.pressurePsi !== undefined
       ? String(existing.pressurePsi)
-      : String(defaultSpec.pressurePsi)
+      : hasInspectedDate
+        ? String(defaultSpec.pressurePsi)
+        : ''
   );
   const [dotYearStr, setDotYearStr] = useState(
     existing?.dotYear !== null && existing?.dotYear !== undefined
       ? String(existing.dotYear)
-      : '2024'
+      : ''
   );
   const [condition, setCondition] = useState(existing?.condition ?? 'Good');
   const [remark, setRemark] = useState(existing?.remark ?? '');
+
+  const handlePunchChange = (nextVal: string) => {
+    setPunchNumber(nextVal);
+    const matched = buildAutoPatchFromReceipt(nextVal, inventoryRows);
+    if (matched) {
+      const p = matched.patch;
+      if (p.tyreSize) setTyreSize(p.tyreSize);
+      if (p.dotYear !== undefined && p.dotYear !== null) {
+        setDotYearStr(String(p.dotYear));
+      }
+      if (p.depthOuterMm !== undefined && p.depthOuterMm !== null) {
+        setDepthOuterStr(String(p.depthOuterMm));
+      }
+      if (p.depthInnerMm !== undefined && p.depthInnerMm !== null) {
+        setDepthInnerStr(String(p.depthInnerMm));
+      }
+      const parts = [
+        p.make,
+        p.tyreSize,
+        p.pattern,
+        p.dotYear ? `DOT ${p.dotYear}` : '',
+      ].filter(Boolean);
+      setMatchedMeta({
+        serialNumber: p.serialNumber ?? matchedMeta.serialNumber,
+        make: p.make ?? matchedMeta.make,
+        pattern: p.pattern ?? matchedMeta.pattern,
+        mountedDate: p.mountedDate ?? matchedMeta.mountedDate,
+        label: `Matched Receipt "A"${parts.length > 0 ? `: ${parts.join(' · ')}` : ''}`,
+      });
+    } else {
+      setMatchedMeta((prev) => ({ ...prev, label: undefined }));
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -93,10 +152,10 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
 
   const previewRecord: TyreRecord = {
     punchNumber: punchNumber.trim().toUpperCase(),
-    serialNumber: existing?.serialNumber ?? 'NIL',
-    make: existing?.make,
-    pattern: existing?.pattern,
-    tyreSize: tyreSize.trim().toUpperCase() || defaultSpec.tyreSize,
+    serialNumber: matchedMeta.serialNumber ?? existing?.serialNumber ?? '',
+    make: matchedMeta.make ?? existing?.make,
+    pattern: matchedMeta.pattern ?? existing?.pattern,
+    tyreSize: tyreSize.trim().toUpperCase(),
     depthMm: parsedDepthValue,
     depthOuterMm: parsedOuterValue,
     depthInnerMm: parsedInnerValue,
@@ -108,34 +167,47 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
       parsedDot !== null && !Number.isNaN(parsedDot) ? parsedDot : null,
     condition: condition.trim() || 'Good',
     remark: remark.trim(),
-    mountedDate: existing?.mountedDate,
+    mountedDate: matchedMeta.mountedDate ?? existing?.mountedDate,
     mountingKms: existing?.mountingKms,
-    lastInspectedDate: existing?.lastInspectedDate ?? unit.lastInspected,
-    mileageKm: existing?.mileageKm ?? unit.odometerKm,
+    lastInspectedDate:
+      parsedDepthValue !== null || parsedPressure !== null
+        ? (existing?.lastInspectedDate ?? unit.lastInspected)
+        : existing?.lastInspectedDate,
+    mileageKm:
+      parsedDepthValue !== null || parsedPressure !== null
+        ? (existing?.mileageKm ?? unit.odometerKm)
+        : existing?.mileageKm,
   };
 
+  const duplicateMatch = findDuplicatePunchInFleet(
+    allUnits,
+    punchNumber,
+    unit.id,
+    position
+  );
   const severity = getTyreSeverity(previewRecord);
   const dotExpired = isDotExpired(previewRecord.dotYear);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (duplicateMatch) return;
     onSave(position, previewRecord);
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden"
+        className="w-full max-w-lg max-h-[90dvh] flex flex-col bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="inspect-modal-title"
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-4">
+        <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-4 shrink-0">
           <div>
             <h2
               id="inspect-modal-title"
@@ -157,7 +229,8 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto matrix-scroll flex-1 min-h-0">
           {/* Read-only Unit & Position */}
           <div className="grid grid-cols-2 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
             <div>
@@ -191,10 +264,26 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                 id="punch-input"
                 type="text"
                 value={punchNumber}
-                onChange={(e) => setPunchNumber(e.target.value)}
-                placeholder="e.g. MCH-8841"
-                className="w-full px-3 py-2 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                onChange={(e) => handlePunchChange(e.target.value)}
+                placeholder="e.g. STS262114"
+                className={`w-full px-3 py-2 text-sm font-mono uppercase border rounded-lg focus:outline-none focus:ring-2 ${
+                  duplicateMatch
+                    ? 'bg-red-100 border-red-500 text-red-900 font-bold focus:ring-red-300'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-[#b5c60f] focus:ring-[#E7F53D]/60'
+                }`}
               />
+              {duplicateMatch && (
+                <p className="text-[11px] font-semibold text-red-600 mt-1">
+                  Already registered on {duplicateMatch.unitNumber} (
+                  {duplicateMatch.locationCode}). Each punch number must be
+                  unique.
+                </p>
+              )}
+              {!duplicateMatch && matchedMeta.label && (
+                <p className="text-[11px] font-semibold text-emerald-700 mt-1">
+                  {matchedMeta.label}
+                </p>
+              )}
             </div>
 
             <div>
@@ -381,9 +470,10 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                     : 'Enter tread depth to compute safety threshold'}
             </span>
           </div>
+          </div>
 
           {/* Footer Buttons */}
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+          <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 shrink-0">
             <button
               type="button"
               onClick={onClose}
@@ -393,7 +483,8 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] cursor-pointer"
+              disabled={Boolean(duplicateMatch)}
+              className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               Save Inspection
             </button>

@@ -62,6 +62,8 @@ export interface FleetUnit {
   odometerKm: number;
   odometerDate: string; // YYYY-MM-DD
   remark: string;
+  wheelySafeInstalled?: boolean;
+  tpmsInstalled?: boolean;
   tyres: Partial<Record<TyrePositionKey, TyreRecord>>;
 }
 
@@ -110,6 +112,24 @@ export interface MountingLogRow {
   remarks: string;
 }
 
+export interface OrderReceiptRow {
+  id: string;
+  tyrePunchNo: string;
+  tyreSize: string;
+  purchaseDate: string; // YYYY-MM-DD
+  lpoBranchLocation: string;
+  opNo: string;
+  opFleet: string;
+  make: string;
+  pattern: string;
+  dotCode: string;
+}
+
 export type AlertFilter = 'all' | 'red' | 'yellow' | 'good';
-export type ViewMode = 'matrix' | 'inspection' | 'inventory' | 'mounting';
+export type ViewMode =
+  | 'matrix'
+  | 'inspection'
+  | 'inventory'
+  | 'mounting'
+  | 'orderReceipt';
 

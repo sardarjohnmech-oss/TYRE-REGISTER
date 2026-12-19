@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Truck, X } from 'lucide-react';
 import { AxleConfig, FleetUnit, VehicleCategory } from '../types/fleet';
 import { detectAxleProfileFromDescription } from '../utils/tyreUtils';
+import { TpmsBadge, WheelySafeBadge } from './DeviceBadges';
 
 interface AddUnitModalProps {
   existingUnitNumbers: string[];
@@ -32,6 +33,8 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
   const [rearAxleType, setRearAxleType] = useState<'single' | 'dual'>('dual');
   const [spareCount, setSpareCount] = useState<0 | 1 | 2>(2);
   const [odometerKm, setOdometerKm] = useState('0');
+  const [wheelySafeInstalled, setWheelySafeInstalled] = useState(false);
+  const [tpmsInstalled, setTpmsInstalled] = useState(false);
   const [error, setError] = useState('');
 
   const handleDescriptionChange = (val: string) => {
@@ -80,7 +83,11 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
       setError('Vehicle Description is required.');
       return;
     }
-    if (existingUnitNumbers.includes(cleanUnit)) {
+    if (
+      existingUnitNumbers.some(
+        (num) => num.trim().toUpperCase() === cleanUnit
+      )
+    ) {
       setError(`Unit ${cleanUnit} already exists in the register.`);
       return;
     }
@@ -106,6 +113,8 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
       odometerKm: Number.isNaN(km) ? 0 : Math.max(0, km),
       odometerDate: today,
       remark: 'New unit added to fleet register.',
+      wheelySafeInstalled,
+      tpmsInstalled,
       tyres: {},
     };
 
@@ -114,17 +123,17 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/45 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden"
+        className="w-full max-w-xl max-h-[90dvh] flex flex-col bg-white border border-slate-200 rounded-2xl shadow-xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
         aria-labelledby="add-unit-title"
       >
-        <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
             <Truck className="w-5 h-5 text-[#758A00]" />
             <div>
@@ -150,7 +159,8 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0">
+          <div className="p-4 sm:p-6 space-y-4 overflow-y-auto matrix-scroll flex-1 min-h-0">
           {error && (
             <div className="px-3.5 py-2 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg">
               {error}
@@ -365,7 +375,78 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+          {/* Installed Safety Devices Checkboxes */}
+          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-slate-700 uppercase tracking-wide">
+                Installed Safety Devices
+              </span>
+              <span className="text-[11px] text-slate-500">
+                Select installed system(s)
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label
+                className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
+                  wheelySafeInstalled
+                    ? 'bg-[#F7FAE0] border-[#b5c60f] ring-1 ring-[#b5c60f]/40 shadow-xs'
+                    : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={wheelySafeInstalled}
+                  onChange={(e) => setWheelySafeInstalled(e.target.checked)}
+                  className="w-4 h-4 rounded accent-slate-900 cursor-pointer shrink-0"
+                />
+                <WheelySafeBadge
+                  className={`w-10 h-10 transition-opacity ${
+                    wheelySafeInstalled ? 'opacity-100' : 'opacity-65'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 leading-tight">
+                    Wheely Safe
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    {wheelySafeInstalled ? 'Installed' : 'Not installed'}
+                  </div>
+                </div>
+              </label>
+
+              <label
+                className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
+                  tpmsInstalled
+                    ? 'bg-[#F7FAE0] border-[#b5c60f] ring-1 ring-[#b5c60f]/40 shadow-xs'
+                    : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={tpmsInstalled}
+                  onChange={(e) => setTpmsInstalled(e.target.checked)}
+                  className="w-4 h-4 rounded accent-slate-900 cursor-pointer shrink-0"
+                />
+                <TpmsBadge
+                  className={`w-10 h-10 transition-opacity ${
+                    tpmsInstalled ? 'opacity-100' : 'opacity-65'
+                  }`}
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-slate-900 leading-tight">
+                    TPMS
+                  </div>
+                  <div className="text-[10px] text-slate-500">
+                    {tpmsInstalled ? 'Installed' : 'Not installed'}
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-slate-200 bg-slate-50 shrink-0">
             <button
               type="button"
               onClick={onClose}
