@@ -27,6 +27,12 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onContinueOffline }) => {
         setErrorMsg(
           'Your browser blocked the sign-in popup. Please allow popups for this page and try again.'
         );
+      } else if (code === 'auth/unauthorized-domain') {
+        const host =
+          typeof window !== 'undefined' ? window.location.hostname : '';
+        setErrorMsg(
+          `This domain${host ? ` (${host})` : ''} is not yet authorized in Firebase Authentication. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
       } else {
         setErrorMsg(
           err instanceof Error
