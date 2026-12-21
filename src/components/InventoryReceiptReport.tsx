@@ -33,6 +33,7 @@ interface InventoryReceiptReportProps {
     mode: ImportMode
   ) => void;
   onPrint: (orientation: PrintOrientation) => void;
+  canManageActions?: boolean;
 }
 
 type EditableReceiptField = keyof Omit<NewTyreReceiptRow, 'id' | 'srNo'>;
@@ -114,6 +115,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
   onDeleteRow,
   onImportBoth,
   onPrint,
+  canManageActions = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [manufacturerFilter, setManufacturerFilter] = useState<string>('ALL');
@@ -409,14 +411,16 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setShowImportModal(true)}
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 text-[#38269C]" />
-            Import
-          </button>
+          {canManageActions && (
+            <button
+              type="button"
+              onClick={() => setShowImportModal(true)}
+              className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#38269C]" />
+              Import
+            </button>
+          )}
 
           <button
             type="button"
@@ -514,19 +518,21 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                 <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[118px]">
                   Original Tread Depth
                 </th>
-                <th className="border-r border-slate-400/60 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[160px]">
+                <th className={`${canManageActions ? 'border-r border-slate-400/60' : ''} px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[160px]`}>
                   Remarks (If any)
                 </th>
-                <th className="px-2 py-3 text-center text-[11px] font-extrabold tracking-wide w-[46px]">
-                  <span className="sr-only">Actions</span>
-                </th>
+                {canManageActions && (
+                  <th className="px-2 py-3 text-center text-[11px] font-extrabold tracking-wide w-[46px]">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                )}
               </tr>
             </thead>
 
             <tbody>
               {filteredRows.length === 0 ? (
                 <tr>
-                  <td colSpan={14} className="py-12 px-6 text-center bg-white">
+                  <td colSpan={canManageActions ? 14 : 13} className="py-12 px-6 text-center bg-white">
                     <p className="text-sm font-semibold text-slate-700">
                       No receipt entries match your filter.
                     </p>
@@ -663,17 +669,19 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                     {renderEditableCell(row, 'remarks', row.remarks || '—', {
                       className: 'text-[11px] text-slate-600',
                     })}
-                    <td className="border-b border-b-slate-200 px-2 py-2 text-center">
-                      <button
-                        type="button"
-                        onClick={() => onDeleteRow(row.id)}
-                        title={`Delete row #${row.srNo}`}
-                        aria-label={`Delete receipt ${row.srNo}`}
-                        className="p-1 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
+                    {canManageActions && (
+                      <td className="border-b border-b-slate-200 px-2 py-2 text-center">
+                        <button
+                          type="button"
+                          onClick={() => onDeleteRow(row.id)}
+                          title={`Delete row #${row.srNo}`}
+                          aria-label={`Delete receipt ${row.srNo}`}
+                          className="p-1 rounded-full text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -924,7 +932,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
       )}
 
       {/* Import Spreadsheet Modal (supports dual-sheet Report A & B workbooks) */}
-      {showImportModal && (
+      {canManageActions && showImportModal && (
         <ImportReportModal
           activeReport="inventory"
           existingInventoryPunchNumbers={rows.map((r) => r.stsPunchNo)}

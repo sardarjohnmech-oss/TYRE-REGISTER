@@ -27,6 +27,7 @@ import {
 } from './components/OrderReceiptReport';
 import { PrintOrientation } from './components/PrintMenuButton';
 import { PrintViews } from './components/PrintViews';
+import { SecurityKeyModal } from './components/SecurityKeyModal';
 import { TyreInspectModal } from './components/TyreInspectModal';
 import { TyreInspectionDashboard } from './components/TyreInspectionDashboard';
 import { TyreRegisterMatrix } from './components/TyreRegisterMatrix';
@@ -80,6 +81,10 @@ import {
   sanitizeMountingPayload,
   sanitizeOrderReceiptPayload,
 } from './utils/firestoreSanitize';
+import {
+  readSecurityUnlockedFromSession,
+  saveSecurityUnlockedToSession,
+} from './utils/securityKey';
 
 const STORAGE_KEY = 'fleet_tyre_register_v1';
 const INVENTORY_STORAGE_KEY = 'fleet_inventory_receipts_v1';
@@ -200,6 +205,10 @@ export default function App() {
     useState<TyrePositionKey | null>(null);
   const [showAddUnit, setShowAddUnit] = useState(false);
   const [showImportFleet, setShowImportFleet] = useState(false);
+  const [isSecurityUnlocked, setIsSecurityUnlocked] = useState<boolean>(() =>
+    readSecurityUnlockedFromSession()
+  );
+  const [showSecurityModal, setShowSecurityModal] = useState(false);
   const [editingUnit, setEditingUnit] = useState<FleetUnit | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [printMode, setPrintMode] = useState<
@@ -2272,6 +2281,16 @@ export default function App() {
             }}
             recentEvents={recentEvents}
             refreshing={refreshingCloud}
+            securityUnlocked={isSecurityUnlocked}
+            onRequestUnlock={() => setShowSecurityModal(true)}
+            onLockSecurity={() => {
+              setIsSecurityUnlocked(false);
+              saveSecurityUnlockedToSession(false);
+              setShowImportFleet(false);
+              showNotice(
+                'Controls locked — Import and Delete buttons are now hidden across all pages.'
+              );
+            }}
             onSyncNow={handleSyncNow}
             onSignOut={handleSignOut}
             onSignIn={() => setOfflineMode(false)}
@@ -2407,7 +2426,9 @@ export default function App() {
               onUpdateUnitDevices={handleUpdateUnitDevices}
               onAutoFillNotice={showNotice}
               onOpenAddUnit={() => setShowAddUnit(true)}
-              onOpenImportFleet={() => setShowImportFleet(true)}
+              onOpenImportFleet={() => {
+                if (isSecurityUnlocked) setShowImportFleet(true);
+              }}
               onEditUnit={(unit) => setEditingUnit(unit)}
               onPrintMatrix={(orientation) =>
                 triggerPrint('matrix', orientation)
@@ -2415,6 +2436,7 @@ export default function App() {
               onPrintSingleUnit={(unitId) =>
                 triggerPrint('unit', printOrientation, unitId)
               }
+              canManageActions={isSecurityUnlocked}
             />
           ) : viewMode === 'inventory' ? (
             <InventoryReceiptReport
@@ -2425,6 +2447,7 @@ export default function App() {
               onDeleteRow={handleDeleteInventoryRow}
               onImportBoth={handleImportBothReports}
               onPrint={(orientation) => triggerPrint('inventory', orientation)}
+              canManageActions={isSecurityUnlocked}
             />
           ) : viewMode === 'mounting' ? (
             <MountingReport
@@ -2440,6 +2463,7 @@ export default function App() {
               onSyncAllToRegister={handleSyncAllMountingToRegister}
               onImportBoth={handleImportBothReports}
               onPrint={(orientation) => triggerPrint('mounting', orientation)}
+              canManageActions={isSecurityUnlocked}
             />
           ) : viewMode === 'orderReceipt' ? (
             <OrderReceiptReport
@@ -2454,6 +2478,7 @@ export default function App() {
               onPrint={(orientation) =>
                 triggerPrint('orderReceipt', orientation)
               }
+              canManageActions={isSecurityUnlocked}
             />
           ) : (
             <TyreInspectionDashboard
@@ -2519,11 +2544,26 @@ export default function App() {
       )}
 
       {/* Import Fleet List Modal */}
-      {showImportFleet && (
+      {isSecurityUnlocked && showImportFleet && (
         <ImportFleetModal
           existingUnitNumbers={units.map((u) => u.unitNumber)}
           onClose={() => setShowImportFleet(false)}
           onImport={handleImportFleetUnits}
+        />
+      )}
+
+      {/* Security Key Unlock Modal */}
+      {showSecurityModal && (
+        <SecurityKeyModal
+          onClose={() => setShowSecurityModal(false)}
+          onUnlock={() => {
+            setIsSecurityUnlocked(true);
+            saveSecurityUnlockedToSession(true);
+            setShowSecurityModal(false);
+            showNotice(
+              'Security key accepted — Import and Delete controls are now visible on all pages.'
+            );
+          }}
         />
       )}
     </div>

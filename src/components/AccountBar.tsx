@@ -2,9 +2,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   AlertCircle,
+  Lock,
   LogIn,
   LogOut,
   RefreshCw,
+  Unlock,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -42,6 +44,9 @@ interface AccountBarProps {
   counts: LiveCounts;
   recentEvents: LiveActivityEvent[];
   refreshing?: boolean;
+  securityUnlocked: boolean;
+  onRequestUnlock: () => void;
+  onLockSecurity: () => void;
   onSyncNow: () => void;
   onSignOut: () => void;
   onSignIn: () => void;
@@ -64,6 +69,9 @@ export const AccountBar: React.FC<AccountBarProps> = ({
   counts,
   recentEvents,
   refreshing = false,
+  securityUnlocked,
+  onRequestUnlock,
+  onLockSecurity,
   onSyncNow,
   onSignOut,
   onSignIn,
@@ -92,14 +100,42 @@ export const AccountBar: React.FC<AccountBarProps> = ({
           <WifiOff className="w-3.5 h-3.5 text-amber-600 shrink-0" />
           <span>Offline mode — changes are stored only on this device.</span>
         </div>
-        <button
-          type="button"
-          onClick={onSignIn}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full glass-purple border border-[#A394E4]/70 text-xs font-bold text-white transition cursor-pointer shrink-0"
-        >
-          <LogIn className="w-3.5 h-3.5" />
-          Sign in with Gmail
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={securityUnlocked ? onLockSecurity : onRequestUnlock}
+            title={
+              securityUnlocked
+                ? 'Lock Import & Delete controls across all pages'
+                : 'Enter security key to show Import & Delete controls'
+            }
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition cursor-pointer shrink-0 ${
+              securityUnlocked
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                : 'bg-[#F2EFFE] border-[#C6BDF5] text-[#38269C] hover:bg-[#E7E3FC]'
+            }`}
+          >
+            {securityUnlocked ? (
+              <>
+                <Unlock className="w-3.5 h-3.5" />
+                <span>Unlocked</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5" />
+                <span>Key</span>
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onSignIn}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full glass-purple border border-[#A394E4]/70 text-xs font-bold text-white transition cursor-pointer shrink-0"
+          >
+            <LogIn className="w-3.5 h-3.5" />
+            Sign in with Gmail
+          </button>
+        </div>
       </div>
     );
   }
@@ -213,6 +249,32 @@ export const AccountBar: React.FC<AccountBarProps> = ({
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={securityUnlocked ? onLockSecurity : onRequestUnlock}
+            title={
+              securityUnlocked
+                ? 'Click to lock & hide Import and Delete controls on all pages'
+                : 'Enter security key to show Import and Delete controls on all pages'
+            }
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-bold transition cursor-pointer shrink-0 ${
+              securityUnlocked
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-800 hover:bg-emerald-100'
+                : 'bg-[#F2EFFE] border-[#C6BDF5] text-[#38269C] hover:bg-[#E7E3FC]'
+            }`}
+          >
+            {securityUnlocked ? (
+              <>
+                <Unlock className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Unlocked</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Unlock</span>
+              </>
+            )}
+          </button>
           <button
             type="button"
             onClick={onSyncNow}

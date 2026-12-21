@@ -82,6 +82,7 @@ interface TyreRegisterMatrixProps {
   onEditUnit: (unit: FleetUnit) => void;
   onPrintMatrix: (orientation: PrintOrientation) => void;
   onPrintSingleUnit: (unitId: string) => void;
+  canManageActions?: boolean;
 }
 
 type EditableTyreField =
@@ -137,6 +138,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
   onEditUnit,
   onPrintMatrix,
   onPrintSingleUnit,
+  canManageActions = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<'All' | VehicleCategory>(
@@ -897,14 +899,16 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
 
         {/* Floating Pill Action Buttons */}
         <div className="flex flex-wrap items-center gap-3 relative">
-          <button
-            type="button"
-            onClick={onOpenImportFleet}
-            className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Upload className="w-3.5 h-3.5 text-[#342293]" />
-            <span>Import</span>
-          </button>
+          {canManageActions && (
+            <button
+              type="button"
+              onClick={onOpenImportFleet}
+              className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#342293]" />
+              <span>Import</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1040,8 +1044,9 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       )}
 
       {/* Bulk Selection & Unit Delete Confirmation Bar */}
-      {(selectedKeys.size > 0 ||
-        (pendingUnitDeleteIds && pendingUnitDeleteIds.length > 0)) && (
+      {canManageActions &&
+        (selectedKeys.size > 0 ||
+          (pendingUnitDeleteIds && pendingUnitDeleteIds.length > 0)) && (
         <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-[#F0EEFE] border border-[#AFA4F0] text-xs shadow-xs">
           {pendingUnitDeleteIds && pendingUnitDeleteIds.length > 0 ? (
             <>
@@ -1201,19 +1206,21 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                 <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[84px]">
                   Status
                 </th>
-                <th className="border-r border-slate-400/60 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[170px]">
+                <th className={`${canManageActions ? 'border-r border-slate-400/60' : ''} px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap min-w-[170px]`}>
                   Condition / Remark
                 </th>
-                <th className="px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[68px] min-w-[68px]">
-                  Action
-                </th>
+                {canManageActions && (
+                  <th className="px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[68px] min-w-[68px]">
+                    Action
+                  </th>
+                )}
               </tr>
             </thead>
 
             <tbody>
               {filteredUnits.length === 0 ? (
                 <tr>
-                  <td colSpan={19} className="py-16 px-6 text-center bg-white">
+                  <td colSpan={canManageActions ? 19 : 18} className="py-16 px-6 text-center bg-white">
                     <Truck className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-slate-700">
                       No fleet units match your current filter.
@@ -1491,18 +1498,22 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                             <span>TPMS</span>
                                           </label>
                                         </div>
-                                        <div className="my-1 border-t border-slate-100" />
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setOpenActionUnitId(null);
-                                            setPendingUnitDeleteIds([unit.id]);
-                                          }}
-                                          className="w-full px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 text-left flex items-center gap-2 cursor-pointer"
-                                        >
-                                          <Trash2 className="w-3.5 h-3.5" />
-                                          Delete Unit
-                                        </button>
+                                        {canManageActions && (
+                                          <>
+                                            <div className="my-1 border-t border-slate-100" />
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setOpenActionUnitId(null);
+                                                setPendingUnitDeleteIds([unit.id]);
+                                              }}
+                                              className="w-full px-3.5 py-2 text-xs font-semibold text-red-600 hover:bg-red-50 text-left flex items-center gap-2 cursor-pointer"
+                                            >
+                                              <Trash2 className="w-3.5 h-3.5" />
+                                              Delete Unit
+                                            </button>
+                                          </>
+                                        )}
                                       </div>
                                     )}
                                   </div>
@@ -2081,7 +2092,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                 }
                               }}
                               title="Click to edit Condition / Remark"
-                              className={`${rowBottomBorder} border-r border-slate-200 px-3 py-2 text-center text-[11px] text-slate-700 cursor-text`}
+                              className={`${rowBottomBorder} ${canManageActions ? 'border-r border-slate-200' : ''} px-3 py-2 text-center text-[11px] text-slate-700 cursor-text`}
                             >
                               {isEditingField('conditionRemark') ? (
                                 <input
@@ -2107,30 +2118,32 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                             </td>
 
                             {/* Per-Line Action Cell (Delete) */}
-                            <td
-                              className={`${rowBottomBorder} px-2 py-2 text-center align-middle w-[68px] min-w-[68px]`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleDeleteSingleLine(unit.id, pos)
-                                }
-                                disabled={!hasData}
-                                title={
-                                  hasData
-                                    ? `Delete tyre line data for ${unit.unitNumber} ${locCode}`
-                                    : 'No tyre data to delete'
-                                }
-                                aria-label={`Delete tyre line ${unit.unitNumber} ${locCode}`}
-                                className={`inline-flex items-center justify-center p-1.5 rounded-lg transition-colors ${
-                                  hasData
-                                    ? 'text-slate-500 hover:text-red-700 hover:bg-red-50 cursor-pointer'
-                                    : 'text-slate-200 cursor-not-allowed'
-                                }`}
+                            {canManageActions && (
+                              <td
+                                className={`${rowBottomBorder} px-2 py-2 text-center align-middle w-[68px] min-w-[68px]`}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </td>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleDeleteSingleLine(unit.id, pos)
+                                  }
+                                  disabled={!hasData}
+                                  title={
+                                    hasData
+                                      ? `Delete tyre line data for ${unit.unitNumber} ${locCode}`
+                                      : 'No tyre data to delete'
+                                  }
+                                  aria-label={`Delete tyre line ${unit.unitNumber} ${locCode}`}
+                                  className={`inline-flex items-center justify-center p-1.5 rounded-lg transition-colors ${
+                                    hasData
+                                      ? 'text-slate-500 hover:text-red-700 hover:bg-red-50 cursor-pointer'
+                                      : 'text-slate-200 cursor-not-allowed'
+                                  }`}
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         );
                       })}
