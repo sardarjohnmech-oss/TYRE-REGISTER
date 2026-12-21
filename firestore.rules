@@ -1,0 +1,339 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Reusable primitives
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function strMax(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function numRange(val, minVal, maxVal) {
+      return (val is int || val is float) && val >= minVal && val <= maxVal;
+    }
+
+    function optBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function optNumRange(data, key, minVal, maxVal) {
+      return !(key in data) || data[key] == null || numRange(data[key], minVal, maxVal);
+    }
+
+    function workspaceExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sampleLoaded', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && optBool(data, 'sampleLoaded')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAxleConfig(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll(['profileLabel', 'hasFrontAxle', 'rearAxleCount', 'rearAxleType', 'spareCount'])
+        && cfg.keys().hasOnly(['profileLabel', 'hasFrontAxle', 'rearAxleCount', 'rearAxleType', 'spareCount'])
+        && strMax(cfg.profileLabel, 64)
+        && cfg.hasFrontAxle is bool
+        && (cfg.rearAxleCount is int && cfg.rearAxleCount >= 1 && cfg.rearAxleCount <= 3)
+        && cfg.rearAxleType in ['single', 'dual']
+        && (cfg.spareCount is int && cfg.spareCount >= 0 && cfg.spareCount <= 2);
+    }
+
+    function isValidTyresMap(tyres) {
+      return tyres is map
+        && tyres.size() <= 16
+        && tyres.keys().hasOnly([
+          'F_LH', 'F_RH',
+          'R1_LH_IN', 'R1_LH_OUT', 'R1_RH_IN', 'R1_RH_OUT',
+          'R2_LH_IN', 'R2_LH_OUT', 'R2_RH_IN', 'R2_RH_OUT',
+          'R3_LH_IN', 'R3_LH_OUT', 'R3_RH_IN', 'R3_RH_OUT',
+          'SPARE_1', 'SPARE_2'
+        ]);
+    }
+
+    function isValidFleetUnit(data, userId, unitId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'unitNumber', 'description', 'category',
+          'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
+          'remark', 'tyres', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'unitNumber', 'description', 'category',
+          'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
+          'remark', 'wheelySafeInstalled', 'tpmsInstalled', 'tyres',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.id == unitId
+        && strMax(data.unitNumber, 64)
+        && data.unitNumber.size() >= 1
+        && strMax(data.description, 240)
+        && data.category in ['Pickup', 'Trailer', 'Truck', 'Prime Mover', 'Bus']
+        && isValidAxleConfig(data.axleConfig)
+        && strMax(data.lastInspected, 32)
+        && numRange(data.odometerKm, 0, 10000000)
+        && strMax(data.odometerDate, 32)
+        && strMax(data.remark, 1000)
+        && optBool(data, 'wheelySafeInstalled')
+        && optBool(data, 'tpmsInstalled')
+        && isValidTyresMap(data.tyres)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryReceipt(data, userId, rowId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'receiptDate',
+          'partNo', 'dot', 'stsPunchNo', 'manufacturer', 'mfgSerialNo',
+          'tyreSize', 'tyrePattern', 'unitCost', 'originalTreadDepth',
+          'remarks', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'receiptDate',
+          'partNo', 'dot', 'stsPunchNo', 'manufacturer', 'mfgSerialNo',
+          'tyreSize', 'tyrePattern', 'unitCost', 'originalTreadDepth',
+          'remarks', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.id == rowId
+        && numRange(data.srNo, 0, 1000000)
+        && strMax(data.branchPlant, 100)
+        && strMax(data.receiptDate, 32)
+        && strMax(data.partNo, 80)
+        && strMax(data.dot, 32)
+        && strMax(data.stsPunchNo, 64)
+        && strMax(data.manufacturer, 80)
+        && strMax(data.mfgSerialNo, 100)
+        && strMax(data.tyreSize, 64)
+        && strMax(data.tyrePattern, 80)
+        && strMax(data.unitCost, 40)
+        && strMax(data.originalTreadDepth, 40)
+        && strMax(data.remarks, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMountingLog(data, userId, rowId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'date',
+          'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
+          'fitmentPosition', 'demountingTreadDepth', 'dot', 'remarks',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'date',
+          'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
+          'odometerKms', 'fitmentPosition', 'demountingTreadDepth',
+          'dot', 'remarks', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.id == rowId
+        && numRange(data.srNo, 0, 1000000)
+        && strMax(data.branchPlant, 100)
+        && strMax(data.date, 32)
+        && strMax(data.fleetNumber, 64)
+        && strMax(data.stsPunchNo, 64)
+        && data.actionType in ['Mounting', 'Demounting']
+        && strMax(data.reason, 160)
+        && optNumRange(data, 'odometerKms', 0, 10000000)
+        && strMax(data.fitmentPosition, 48)
+        && strMax(data.demountingTreadDepth, 40)
+        && strMax(data.dot, 32)
+        && strMax(data.remarks, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderReceipt(data, userId, rowId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'tyrePunchNo', 'tyreSize', 'purchaseDate',
+          'lpoBranchLocation', 'opNo', 'opFleet', 'make', 'pattern',
+          'dotCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'tyrePunchNo', 'tyreSize', 'purchaseDate',
+          'lpoBranchLocation', 'opNo', 'opFleet', 'make', 'pattern',
+          'dotCode', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && isValidId(data.id)
+        && data.id == rowId
+        && strMax(data.tyrePunchNo, 64)
+        && strMax(data.tyreSize, 64)
+        && strMax(data.purchaseDate, 32)
+        && strMax(data.lpoBranchLocation, 120)
+        && strMax(data.opNo, 64)
+        && strMax(data.opFleet, 64)
+        && strMax(data.make, 80)
+        && strMax(data.pattern, 80)
+        && strMax(data.dotCode, 32)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{userId} — Private workspace root
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['sampleLoaded', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Fleet Register units
+      match /units/{unitId} {
+        allow get: if isOwner(userId) && isValidId(unitId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(unitId)
+          && isValidFleetUnit(incoming(), userId, unitId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(unitId)
+          && isValidFleetUnit(incoming(), userId, unitId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'unitNumber', 'description', 'category', 'axleConfig',
+            'lastInspected', 'odometerKm', 'odometerDate', 'remark',
+            'wheelySafeInstalled', 'tpmsInstalled', 'tyres', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(unitId);
+      }
+
+      // New Tyre Receipt (Report A)
+      match /inventory/{rowId} {
+        allow get: if isOwner(userId) && isValidId(rowId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(rowId)
+          && isValidInventoryReceipt(incoming(), userId, rowId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(rowId)
+          && isValidInventoryReceipt(incoming(), userId, rowId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'srNo', 'branchPlant', 'receiptDate', 'partNo', 'dot',
+            'stsPunchNo', 'manufacturer', 'mfgSerialNo', 'tyreSize',
+            'tyrePattern', 'unitCost', 'originalTreadDepth', 'remarks', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(rowId);
+      }
+
+      // Tyre Mounting & Demounting (Report B)
+      match /mounting/{rowId} {
+        allow get: if isOwner(userId) && isValidId(rowId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(rowId)
+          && isValidMountingLog(incoming(), userId, rowId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(rowId)
+          && isValidMountingLog(incoming(), userId, rowId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'srNo', 'branchPlant', 'date', 'fleetNumber', 'stsPunchNo',
+            'actionType', 'reason', 'odometerKms', 'fitmentPosition',
+            'demountingTreadDepth', 'dot', 'remarks', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(rowId);
+      }
+
+      // New Tyre Order Receipt
+      match /orders/{rowId} {
+        allow get: if isOwner(userId) && isValidId(rowId);
+        allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow create: if isOwner(userId)
+          && isValidId(rowId)
+          && isValidOrderReceipt(incoming(), userId, rowId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && workspaceExists(userId);
+        allow update: if isOwner(userId)
+          && isValidId(rowId)
+          && isValidOrderReceipt(incoming(), userId, rowId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'tyrePunchNo', 'tyreSize', 'purchaseDate', 'lpoBranchLocation',
+            'opNo', 'opFleet', 'make', 'pattern', 'dotCode', 'updatedAt'
+          ]);
+        allow delete: if isOwner(userId) && isValidId(rowId);
+      }
+    }
+  }
+}

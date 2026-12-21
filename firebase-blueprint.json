@@ -1,0 +1,280 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Root workspace metadata owned strictly by a single authenticated Gmail account. Stores no PII.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "sampleLoaded": {
+          "type": "boolean",
+          "description": "Whether the user explicitly loaded starter sample data."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was initialized."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace metadata was last updated."
+        }
+      },
+      "required": ["ownerId", "createdAt", "updatedAt"]
+    },
+    "FleetUnit": {
+      "title": "FleetUnit",
+      "description": "A single vehicle unit with axle configuration and up to 16 tyre position records.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unitNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Pickup", "Trailer", "Truck", "Prime Mover", "Bus"]
+        },
+        "axleConfig": {
+          "type": "object",
+          "description": "Axle profile configuration for the unit."
+        },
+        "lastInspected": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "odometerKm": {
+          "type": "number"
+        },
+        "odometerDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "remark": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "wheelySafeInstalled": {
+          "type": "boolean"
+        },
+        "tpmsInstalled": {
+          "type": "boolean"
+        },
+        "tyres": {
+          "type": "object",
+          "description": "Bounded map (max 16 keys) of TyrePositionKey to TyreRecord."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "unitNumber",
+        "description",
+        "category",
+        "axleConfig",
+        "lastInspected",
+        "odometerKm",
+        "odometerDate",
+        "remark",
+        "tyres",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryReceipt": {
+      "title": "InventoryReceipt",
+      "description": "New Tyre Receipt (Report A) line item belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "srNo": { "type": "number" },
+        "branchPlant": { "type": "string", "maxLength": 100 },
+        "receiptDate": { "type": "string", "maxLength": 32 },
+        "partNo": { "type": "string", "maxLength": 80 },
+        "dot": { "type": "string", "maxLength": 32 },
+        "stsPunchNo": { "type": "string", "maxLength": 64 },
+        "manufacturer": { "type": "string", "maxLength": 80 },
+        "mfgSerialNo": { "type": "string", "maxLength": 100 },
+        "tyreSize": { "type": "string", "maxLength": 64 },
+        "tyrePattern": { "type": "string", "maxLength": 80 },
+        "unitCost": { "type": "string", "maxLength": 40 },
+        "originalTreadDepth": { "type": "string", "maxLength": 40 },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "srNo",
+        "branchPlant",
+        "receiptDate",
+        "partNo",
+        "dot",
+        "stsPunchNo",
+        "manufacturer",
+        "mfgSerialNo",
+        "tyreSize",
+        "tyrePattern",
+        "unitCost",
+        "originalTreadDepth",
+        "remarks",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MountingLog": {
+      "title": "MountingLog",
+      "description": "Tyre Mounting & Demounting (Report B) log entry belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "srNo": { "type": "number" },
+        "branchPlant": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "maxLength": 32 },
+        "fleetNumber": { "type": "string", "maxLength": 64 },
+        "stsPunchNo": { "type": "string", "maxLength": 64 },
+        "actionType": {
+          "type": "string",
+          "enum": ["Mounting", "Demounting"]
+        },
+        "reason": { "type": "string", "maxLength": 160 },
+        "odometerKms": { "type": "number" },
+        "fitmentPosition": { "type": "string", "maxLength": 48 },
+        "demountingTreadDepth": { "type": "string", "maxLength": 40 },
+        "dot": { "type": "string", "maxLength": 32 },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "srNo",
+        "branchPlant",
+        "date",
+        "fleetNumber",
+        "stsPunchNo",
+        "actionType",
+        "reason",
+        "fitmentPosition",
+        "demountingTreadDepth",
+        "dot",
+        "remarks",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderReceipt": {
+      "title": "OrderReceipt",
+      "description": "New Tyre Order Receipt line item belonging to a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tyrePunchNo": { "type": "string", "maxLength": 64 },
+        "tyreSize": { "type": "string", "maxLength": 64 },
+        "purchaseDate": { "type": "string", "maxLength": 32 },
+        "lpoBranchLocation": { "type": "string", "maxLength": 120 },
+        "opNo": { "type": "string", "maxLength": 64 },
+        "opFleet": { "type": "string", "maxLength": 64 },
+        "make": { "type": "string", "maxLength": 80 },
+        "pattern": { "type": "string", "maxLength": 80 },
+        "dotCode": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "tyrePunchNo",
+        "tyreSize",
+        "purchaseDate",
+        "lpoBranchLocation",
+        "opNo",
+        "opFleet",
+        "make",
+        "pattern",
+        "dotCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Private root workspace document for an authenticated user (zero PII)."
+    },
+    "/users/{userId}/units/{unitId}": {
+      "schema": { "$ref": "#/entities/FleetUnit" },
+      "description": "Fleet Register vehicle units owned exclusively by userId."
+    },
+    "/users/{userId}/inventory/{rowId}": {
+      "schema": { "$ref": "#/entities/InventoryReceipt" },
+      "description": "New Tyre Receipt (Report A) records owned exclusively by userId."
+    },
+    "/users/{userId}/mounting/{rowId}": {
+      "schema": { "$ref": "#/entities/MountingLog" },
+      "description": "Tyre Mounting & Demounting (Report B) logs owned exclusively by userId."
+    },
+    "/users/{userId}/orders/{rowId}": {
+      "schema": { "$ref": "#/entities/OrderReceipt" },
+      "description": "New Tyre Order Receipt records owned exclusively by userId."
+    }
+  }
+}

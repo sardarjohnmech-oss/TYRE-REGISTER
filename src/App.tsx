@@ -1,14 +1,27 @@
-import { useEffect, useMemo, useState } from 'react';
+import { SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import {
+  collection,
+  limit,
+  onSnapshot,
+  query,
+  where,
+} from 'firebase/firestore';
 import {
   AlertTriangle,
   ArrowLeftRight,
   ClipboardList,
+  Database,
   Download,
   Gauge,
+  Loader2,
   PackagePlus,
   TableProperties,
+  Upload,
 } from 'lucide-react';
+import { AccountBar } from './components/AccountBar';
 import { AddUnitModal } from './components/AddUnitModal';
+import { AuthGate } from './components/AuthGate';
 import { FleetImportMode, ImportFleetModal } from './components/ImportFleetModal';
 import { HeaderBanner } from './components/HeaderBanner';
 import { ImportMode } from './components/ImportReportModal';
@@ -52,23 +65,79 @@ import {
   findDuplicatePunchInFleet,
 } from './utils/tyreUtils';
 
+import { auth, db, signOutUser } from './firebase';
+import {
+  ensureUserWorkspace,
+  markWorkspaceSampleLoaded,
+  syncCollectionDiff,
+} from './services/firestoreSync';
+import {
+  OperationType,
+  handleFirestoreError,
+  isQuotaExceededError,
+} from './utils/firestoreErrors';
+import {
+  sanitizeFleetUnitPayload,
+  sanitizeInventoryPayload,
+  sanitizeMountingPayload,
+  sanitizeOrderReceiptPayload,
+} from './utils/firestoreSanitize';
+
 const STORAGE_KEY = 'fleet_tyre_register_v1';
 const INVENTORY_STORAGE_KEY = 'fleet_inventory_receipts_v1';
 const MOUNTING_STORAGE_KEY = 'fleet_mounting_logs_v1';
 const ORDER_RECEIPT_STORAGE_KEY = 'fleet_order_receipts_v1';
 
-function loadFromStorage<T>(key: string, fallback: T[]): T[] {
+const UNITS_LIMIT = 500;
+const REPORT_LIMIT = 1000;
+const SAVE_DEBOUNCE_MS = 1000;
+
+function loadRawFromStorage<T>(key: string): T[] | null {
   try {
     const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
+    if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed) && parsed.length > 0) {
       return parsed as T[];
     }
   } catch {
-    // Fall back to seed data if storage is unavailable or corrupted
+    // Ignore storage read errors
   }
-  return fallback;
+  return null;
+}
+
+function loadFromStorage<T>(key: string, fallback: T[]): T[] {
+  return loadRawFromStorage<T>(key) ?? fallback;
+}
+
+function buildJsonMap<T extends { id: string }>(
+  items: T[],
+  sanitize: (item: T) => Record<string, unknown> & { id: string }
+): Map<string, string> {
+  const map = new Map<string, string>();
+  for (const item of items) {
+    const clean = sanitize(item);
+    map.set(clean.id, JSON.stringify(clean));
+  }
+  return map;
+}
+
+function sortUnits(list: FleetUnit[]): FleetUnit[] {
+  return [...list].sort((a, b) =>
+    a.unitNumber.localeCompare(b.unitNumber, undefined, { numeric: true })
+  );
+}
+
+function sortBySrNo<T extends { srNo: number }>(list: T[]): T[] {
+  return [...list].sort((a, b) => (a.srNo || 0) - (b.srNo || 0));
+}
+
+function sortOrders(list: OrderReceiptRow[]): OrderReceiptRow[] {
+  return [...list].sort((a, b) => {
+    const dateCmp = (b.purchaseDate || '').localeCompare(a.purchaseDate || '');
+    if (dateCmp !== 0) return dateCmp;
+    return a.id.localeCompare(b.id);
+  });
 }
 
 
@@ -97,21 +166,24 @@ function mapOrderDraftToInventoryDraft(
 }
 
 export default function App() {
-  const [units, setUnits] = useState<FleetUnit[]>(() =>
-    loadFromStorage(STORAGE_KEY, INITIAL_FLEET_UNITS)
-  );
-  const [inventoryRows, setInventoryRows] = useState<NewTyreReceiptRow[]>(() =>
-    loadFromStorage(INVENTORY_STORAGE_KEY, INITIAL_INVENTORY_RECEIPTS)
-  );
-  const [mountingRows, setMountingRows] = useState<MountingLogRow[]>(() =>
-    loadFromStorage(MOUNTING_STORAGE_KEY, INITIAL_MOUNTING_LOGS)
-  );
-  const [orderReceiptRows, setOrderReceiptRows] = useState<OrderReceiptRow[]>(
-    () => loadFromStorage(ORDER_RECEIPT_STORAGE_KEY, INITIAL_ORDER_RECEIPTS)
-  );
+  const [authReady, setAuthReady] = useState(false);
+  const [user, setUser] = useState<User | null>(null);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [cloudLoading, setCloudLoading] = useState(false);
+  const [cloudSaving, setCloudSaving] = useState(false);
+  const [quotaNotice, setQuotaNotice] = useState<string | null>(null);
+  const [fatalError, setFatalError] = useState<Error | null>(null);
+  const [emptyPromptDismissed, setEmptyPromptDismissed] = useState(false);
+  const [seedingCloud, setSeedingCloud] = useState(false);
+
+  const [units, setUnits] = useState<FleetUnit[]>([]);
+  const [inventoryRows, setInventoryRows] = useState<NewTyreReceiptRow[]>([]);
+  const [mountingRows, setMountingRows] = useState<MountingLogRow[]>([]);
+  const [orderReceiptRows, setOrderReceiptRows] = useState<OrderReceiptRow[]>([]);
+
   const [viewMode, setViewMode] = useState<ViewMode>('matrix');
   const [alertFilter, setAlertFilter] = useState<AlertFilter>('all');
-  const [selectedUnitId, setSelectedUnitId] = useState<string>('VT-699');
+  const [selectedUnitId, setSelectedUnitId] = useState<string>('');
   const [inspectingPosition, setInspectingPosition] =
     useState<TyrePositionKey | null>(null);
   const [showAddUnit, setShowAddUnit] = useState(false);
@@ -124,15 +196,195 @@ export default function App() {
   const [printOrientation, setPrintOrientation] =
     useState<PrintOrientation>('landscape');
 
+  // Track last-synced sanitized JSON per doc ID to avoid redundant writes
+  const syncedUnitsRef = useRef<Map<string, string>>(new Map());
+  const syncedInventoryRef = useRef<Map<string, string>>(new Map());
+  const syncedMountingRef = useRef<Map<string, string>>(new Map());
+  const syncedOrdersRef = useRef<Map<string, string>>(new Map());
+
+  // Mark dirty ONLY on user-triggered mutations, never inside onSnapshot
+  const dirtyUnitsRef = useRef(false);
+  const dirtyInventoryRef = useRef(false);
+  const dirtyMountingRef = useRef(false);
+  const dirtyOrdersRef = useRef(false);
+  const saveTimerRef = useRef<number | null>(null);
+
+  // Track latest state in refs for reliable flush on sign-out
+  const unitsRef = useRef<FleetUnit[]>(units);
+  const inventoryRef = useRef<NewTyreReceiptRow[]>(inventoryRows);
+  const mountingRef = useRef<MountingLogRow[]>(mountingRows);
+  const ordersRef = useRef<OrderReceiptRow[]>(orderReceiptRows);
+
   useEffect(() => {
+    unitsRef.current = units;
+  }, [units]);
+  useEffect(() => {
+    inventoryRef.current = inventoryRows;
+  }, [inventoryRows]);
+  useEffect(() => {
+    mountingRef.current = mountingRows;
+  }, [mountingRows]);
+  useEffect(() => {
+    ordersRef.current = orderReceiptRows;
+  }, [orderReceiptRows]);
+
+  // Helper wrappers that mark local edits dirty for debounced cloud sync
+  const updateUnits = useCallback((action: SetStateAction<FleetUnit[]>) => {
+    dirtyUnitsRef.current = true;
+    setUnits(action);
+  }, []);
+
+  const updateInventoryRows = useCallback(
+    (action: SetStateAction<NewTyreReceiptRow[]>) => {
+      dirtyInventoryRef.current = true;
+      setInventoryRows(action);
+    },
+    []
+  );
+
+  const updateMountingRows = useCallback(
+    (action: SetStateAction<MountingLogRow[]>) => {
+      dirtyMountingRef.current = true;
+      setMountingRows(action);
+    },
+    []
+  );
+
+  const updateOrderReceiptRows = useCallback(
+    (action: SetStateAction<OrderReceiptRow[]>) => {
+      dirtyOrdersRef.current = true;
+      setOrderReceiptRows(action);
+    },
+    []
+  );
+
+  const flushPendingCloudSaves = useCallback(async (uid: string) => {
+    if (
+      !dirtyUnitsRef.current &&
+      !dirtyInventoryRef.current &&
+      !dirtyMountingRef.current &&
+      !dirtyOrdersRef.current
+    ) {
+      return;
+    }
+
+    const saveUnits = dirtyUnitsRef.current;
+    const saveInv = dirtyInventoryRef.current;
+    const saveMnt = dirtyMountingRef.current;
+    const saveOrd = dirtyOrdersRef.current;
+
+    dirtyUnitsRef.current = false;
+    dirtyInventoryRef.current = false;
+    dirtyMountingRef.current = false;
+    dirtyOrdersRef.current = false;
+
+    setCloudSaving(true);
+    try {
+      const tasks: Promise<void>[] = [];
+      if (saveUnits) {
+        tasks.push(
+          syncCollectionDiff(
+            uid,
+            'units',
+            syncedUnitsRef.current,
+            unitsRef.current,
+            sanitizeFleetUnitPayload
+          ).then((nextMap) => {
+            syncedUnitsRef.current = nextMap;
+          })
+        );
+      }
+      if (saveInv) {
+        tasks.push(
+          syncCollectionDiff(
+            uid,
+            'inventory',
+            syncedInventoryRef.current,
+            inventoryRef.current,
+            sanitizeInventoryPayload
+          ).then((nextMap) => {
+            syncedInventoryRef.current = nextMap;
+          })
+        );
+      }
+      if (saveMnt) {
+        tasks.push(
+          syncCollectionDiff(
+            uid,
+            'mounting',
+            syncedMountingRef.current,
+            mountingRef.current,
+            sanitizeMountingPayload
+          ).then((nextMap) => {
+            syncedMountingRef.current = nextMap;
+          })
+        );
+      }
+      if (saveOrd) {
+        tasks.push(
+          syncCollectionDiff(
+            uid,
+            'orders',
+            syncedOrdersRef.current,
+            ordersRef.current,
+            sanitizeOrderReceiptPayload
+          ).then((nextMap) => {
+            syncedOrdersRef.current = nextMap;
+          })
+        );
+      }
+      await Promise.all(tasks);
+      setQuotaNotice(null);
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        setQuotaNotice(
+          'Free daily database write quota exceeded. Changes stay in memory on this tab until quota resets tomorrow at midnight Pacific time.'
+        );
+      } else {
+        setFatalError(err instanceof Error ? err : new Error(String(err)));
+      }
+    } finally {
+      setCloudSaving(false);
+    }
+  }, []);
+
+  // Auth listener
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (nextUser) => {
+      setUser(nextUser);
+      setAuthReady(true);
+      if (nextUser) {
+        setOfflineMode(false);
+      }
+    });
+    return unsub;
+  }, []);
+
+  // Load localStorage when explicitly operating offline
+  useEffect(() => {
+    if (!authReady || user || !offlineMode) return;
+    setUnits(loadFromStorage(STORAGE_KEY, INITIAL_FLEET_UNITS));
+    setInventoryRows(
+      loadFromStorage(INVENTORY_STORAGE_KEY, INITIAL_INVENTORY_RECEIPTS)
+    );
+    setMountingRows(loadFromStorage(MOUNTING_STORAGE_KEY, INITIAL_MOUNTING_LOGS));
+    setOrderReceiptRows(
+      loadFromStorage(ORDER_RECEIPT_STORAGE_KEY, INITIAL_ORDER_RECEIPTS)
+    );
+  }, [authReady, user, offlineMode]);
+
+  // Persist to localStorage ONLY in offline mode
+  useEffect(() => {
+    if (!offlineMode || user) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(units));
     } catch {
       // Ignore storage quota errors
     }
-  }, [units]);
+  }, [units, offlineMode, user]);
 
   useEffect(() => {
+    if (!offlineMode || user) return;
     try {
       localStorage.setItem(
         INVENTORY_STORAGE_KEY,
@@ -141,17 +393,19 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [inventoryRows]);
+  }, [inventoryRows, offlineMode, user]);
 
   useEffect(() => {
+    if (!offlineMode || user) return;
     try {
       localStorage.setItem(MOUNTING_STORAGE_KEY, JSON.stringify(mountingRows));
     } catch {
       // Ignore storage quota errors
     }
-  }, [mountingRows]);
+  }, [mountingRows, offlineMode, user]);
 
   useEffect(() => {
+    if (!offlineMode || user) return;
     try {
       localStorage.setItem(
         ORDER_RECEIPT_STORAGE_KEY,
@@ -160,7 +414,347 @@ export default function App() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [orderReceiptRows]);
+  }, [orderReceiptRows, offlineMode, user]);
+
+  // Live Firestore subscriptions scoped strictly to signed-in user's UID
+  const activeUid = user?.emailVerified ? user.uid : null;
+  useEffect(() => {
+    if (!authReady || !activeUid) {
+      syncedUnitsRef.current = new Map();
+      syncedInventoryRef.current = new Map();
+      syncedMountingRef.current = new Map();
+      syncedOrdersRef.current = new Map();
+      dirtyUnitsRef.current = false;
+      dirtyInventoryRef.current = false;
+      dirtyMountingRef.current = false;
+      dirtyOrdersRef.current = false;
+      if (!offlineMode) {
+        setUnits([]);
+        setInventoryRows([]);
+        setMountingRows([]);
+        setOrderReceiptRows([]);
+      }
+      setCloudLoading(false);
+      setEmptyPromptDismissed(false);
+      return;
+    }
+
+    let cancelled = false;
+    const unsubs: Array<() => void> = [];
+    setCloudLoading(true);
+    setQuotaNotice(null);
+    setEmptyPromptDismissed(false);
+
+    // Clear previous account data immediately on switch
+    setUnits([]);
+    setInventoryRows([]);
+    setMountingRows([]);
+    setOrderReceiptRows([]);
+    syncedUnitsRef.current = new Map();
+    syncedInventoryRef.current = new Map();
+    syncedMountingRef.current = new Map();
+    syncedOrdersRef.current = new Map();
+
+    const loaded = {
+      units: false,
+      inventory: false,
+      mounting: false,
+      orders: false,
+    };
+    const markLoaded = (key: keyof typeof loaded) => {
+      loaded[key] = true;
+      if (
+        !cancelled &&
+        loaded.units &&
+        loaded.inventory &&
+        loaded.mounting &&
+        loaded.orders
+      ) {
+        setCloudLoading(false);
+      }
+    };
+
+    const handleSnapshotErr = (path: string, error: unknown) => {
+      if (cancelled) return;
+      if (isQuotaExceededError(error)) {
+        setQuotaNotice(
+          'Free daily database read quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+        );
+        setCloudLoading(false);
+        return;
+      }
+      try {
+        handleFirestoreError(error, OperationType.LIST, path);
+      } catch (wrapped) {
+        setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
+      }
+    };
+
+    ensureUserWorkspace(activeUid)
+      .then(() => {
+        if (cancelled) return;
+
+        const unitsPath = `users/${activeUid}/units`;
+        unsubs.push(
+          onSnapshot(
+            query(
+              collection(db, 'users', activeUid, 'units'),
+              where('ownerId', '==', activeUid),
+              limit(UNITS_LIMIT)
+            ),
+            (snap) => {
+              if (cancelled || dirtyUnitsRef.current) {
+                markLoaded('units');
+                return;
+              }
+              const items = sortUnits(
+                snap.docs.map((d) => d.data() as FleetUnit)
+              );
+              syncedUnitsRef.current = buildJsonMap(
+                items,
+                sanitizeFleetUnitPayload
+              );
+              setUnits(items);
+              markLoaded('units');
+            },
+            (err) => handleSnapshotErr(unitsPath, err)
+          )
+        );
+
+        const invPath = `users/${activeUid}/inventory`;
+        unsubs.push(
+          onSnapshot(
+            query(
+              collection(db, 'users', activeUid, 'inventory'),
+              where('ownerId', '==', activeUid),
+              limit(REPORT_LIMIT)
+            ),
+            (snap) => {
+              if (cancelled || dirtyInventoryRef.current) {
+                markLoaded('inventory');
+                return;
+              }
+              const items = sortBySrNo(
+                snap.docs.map((d) => d.data() as NewTyreReceiptRow)
+              );
+              syncedInventoryRef.current = buildJsonMap(
+                items,
+                sanitizeInventoryPayload
+              );
+              setInventoryRows(items);
+              markLoaded('inventory');
+            },
+            (err) => handleSnapshotErr(invPath, err)
+          )
+        );
+
+        const mntPath = `users/${activeUid}/mounting`;
+        unsubs.push(
+          onSnapshot(
+            query(
+              collection(db, 'users', activeUid, 'mounting'),
+              where('ownerId', '==', activeUid),
+              limit(REPORT_LIMIT)
+            ),
+            (snap) => {
+              if (cancelled || dirtyMountingRef.current) {
+                markLoaded('mounting');
+                return;
+              }
+              const items = sortBySrNo(
+                snap.docs.map((d) => d.data() as MountingLogRow)
+              );
+              syncedMountingRef.current = buildJsonMap(
+                items,
+                sanitizeMountingPayload
+              );
+              setMountingRows(items);
+              markLoaded('mounting');
+            },
+            (err) => handleSnapshotErr(mntPath, err)
+          )
+        );
+
+        const ordPath = `users/${activeUid}/orders`;
+        unsubs.push(
+          onSnapshot(
+            query(
+              collection(db, 'users', activeUid, 'orders'),
+              where('ownerId', '==', activeUid),
+              limit(REPORT_LIMIT)
+            ),
+            (snap) => {
+              if (cancelled || dirtyOrdersRef.current) {
+                markLoaded('orders');
+                return;
+              }
+              const items = sortOrders(
+                snap.docs.map((d) => d.data() as OrderReceiptRow)
+              );
+              syncedOrdersRef.current = buildJsonMap(
+                items,
+                sanitizeOrderReceiptPayload
+              );
+              setOrderReceiptRows(items);
+              markLoaded('orders');
+            },
+            (err) => handleSnapshotErr(ordPath, err)
+          )
+        );
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        if (isQuotaExceededError(err)) {
+          setQuotaNotice(
+            'Free daily database quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+          );
+          setCloudLoading(false);
+        } else {
+          setFatalError(err instanceof Error ? err : new Error(String(err)));
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      unsubs.forEach((fn) => fn());
+    };
+  }, [authReady, activeUid, offlineMode]);
+
+  // Debounced cloud flush whenever user edits any collection (>= 1s to conserve free tier quota)
+  useEffect(() => {
+    if (!activeUid) return;
+    if (
+      !dirtyUnitsRef.current &&
+      !dirtyInventoryRef.current &&
+      !dirtyMountingRef.current &&
+      !dirtyOrdersRef.current
+    ) {
+      return;
+    }
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      void flushPendingCloudSaves(activeUid);
+    }, SAVE_DEBOUNCE_MS);
+  }, [
+    activeUid,
+    units,
+    inventoryRows,
+    mountingRows,
+    orderReceiptRows,
+    flushPendingCloudSaves,
+  ]);
+
+  const hasSavedLocalData = useMemo(() => {
+    if (!activeUid) return false;
+    return Boolean(
+      loadRawFromStorage(STORAGE_KEY) ||
+        loadRawFromStorage(INVENTORY_STORAGE_KEY) ||
+        loadRawFromStorage(MOUNTING_STORAGE_KEY) ||
+        loadRawFromStorage(ORDER_RECEIPT_STORAGE_KEY)
+    );
+  }, [activeUid]);
+
+  const showEmptyWorkspaceSetup =
+    Boolean(activeUid) &&
+    !cloudLoading &&
+    !emptyPromptDismissed &&
+    units.length === 0 &&
+    inventoryRows.length === 0 &&
+    mountingRows.length === 0 &&
+    orderReceiptRows.length === 0;
+
+  const handleUploadLocalDataToCloud = async () => {
+    if (!activeUid) return;
+    const localUnits = loadRawFromStorage<FleetUnit>(STORAGE_KEY) ?? [];
+    const localInv =
+      loadRawFromStorage<NewTyreReceiptRow>(INVENTORY_STORAGE_KEY) ?? [];
+    const localMnt =
+      loadRawFromStorage<MountingLogRow>(MOUNTING_STORAGE_KEY) ?? [];
+    const localOrd =
+      loadRawFromStorage<OrderReceiptRow>(ORDER_RECEIPT_STORAGE_KEY) ?? [];
+    setSeedingCloud(true);
+    try {
+      dirtyUnitsRef.current = localUnits.length > 0;
+      dirtyInventoryRef.current = localInv.length > 0;
+      dirtyMountingRef.current = localMnt.length > 0;
+      dirtyOrdersRef.current = localOrd.length > 0;
+      unitsRef.current = sortUnits(localUnits);
+      inventoryRef.current = sortBySrNo(localInv);
+      mountingRef.current = sortBySrNo(localMnt);
+      ordersRef.current = sortOrders(localOrd);
+      setUnits(unitsRef.current);
+      setInventoryRows(inventoryRef.current);
+      setMountingRows(mountingRef.current);
+      setOrderReceiptRows(ordersRef.current);
+      await flushPendingCloudSaves(activeUid);
+      setEmptyPromptDismissed(true);
+      showNotice(
+        `Uploaded device data to ${user?.email ?? 'your account'}: ${localUnits.length} units, ${localInv.length} receipts, ${localMnt.length} mounts, ${localOrd.length} orders.`
+      );
+    } finally {
+      setSeedingCloud(false);
+    }
+  };
+
+  const handleLoadSampleDataToCloud = async () => {
+    if (!activeUid) return;
+    setSeedingCloud(true);
+    try {
+      dirtyUnitsRef.current = true;
+      dirtyInventoryRef.current = true;
+      dirtyMountingRef.current = true;
+      dirtyOrdersRef.current = true;
+      unitsRef.current = sortUnits(INITIAL_FLEET_UNITS);
+      inventoryRef.current = sortBySrNo(INITIAL_INVENTORY_RECEIPTS);
+      mountingRef.current = sortBySrNo(INITIAL_MOUNTING_LOGS);
+      ordersRef.current = sortOrders(INITIAL_ORDER_RECEIPTS);
+      setUnits(unitsRef.current);
+      setInventoryRows(inventoryRef.current);
+      setMountingRows(mountingRef.current);
+      setOrderReceiptRows(ordersRef.current);
+      await flushPendingCloudSaves(activeUid);
+      await markWorkspaceSampleLoaded(activeUid);
+      setEmptyPromptDismissed(true);
+      showNotice('Sample fleet data loaded into your Gmail cloud workspace.');
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        setQuotaNotice(
+          'Free daily database quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+        );
+      } else {
+        setFatalError(err instanceof Error ? err : new Error(String(err)));
+      }
+    } finally {
+      setSeedingCloud(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    if (activeUid) {
+      await flushPendingCloudSaves(activeUid);
+    }
+    setOfflineMode(false);
+    setUnits([]);
+    setInventoryRows([]);
+    setMountingRows([]);
+    setOrderReceiptRows([]);
+    await signOutUser();
+  };
+
+  if (fatalError) {
+    throw fatalError;
+  }
 
   const selectedUnit = useMemo(() => {
     return (
@@ -181,7 +775,7 @@ export default function App() {
     position: TyrePositionKey,
     patch: Partial<TyreRecord>
   ) => {
-    setUnits((prev) => {
+    updateUnits((prev) => {
       if (patch.punchNumber !== undefined) {
         const cleanPunch = patch.punchNumber.trim().toUpperCase();
         if (cleanPunch) {
@@ -231,7 +825,7 @@ export default function App() {
   };
 
   const handleUpdateUnitRemark = (unitId: string, remark: string) => {
-    setUnits((prev) =>
+    updateUnits((prev) =>
       prev.map((unit) => (unit.id === unitId ? { ...unit, remark } : unit))
     );
   };
@@ -246,7 +840,7 @@ export default function App() {
       tpmsInstalled?: boolean;
     }
   ) => {
-    setUnits((prev) =>
+    updateUnits((prev) =>
       prev.map((unit) => (unit.id === unitId ? { ...unit, ...patch } : unit))
     );
   };
@@ -255,19 +849,19 @@ export default function App() {
     unitId: string,
     patch: { wheelySafeInstalled?: boolean; tpmsInstalled?: boolean }
   ) => {
-    setUnits((prev) =>
+    updateUnits((prev) =>
       prev.map((unit) => (unit.id === unitId ? { ...unit, ...patch } : unit))
     );
   };
 
   const handleAddUnit = (newUnit: FleetUnit) => {
-    setUnits((prev) => [newUnit, ...prev]);
+    updateUnits((prev) => [newUnit, ...prev]);
     setShowAddUnit(false);
     setSelectedUnitId(newUnit.id);
   };
 
   const handleUpdateUnit = (unitId: string, patch: Partial<FleetUnit>) => {
-    setUnits((prev) =>
+    updateUnits((prev) =>
       prev.map((unit) => (unit.id === unitId ? { ...unit, ...patch } : unit))
     );
     showNotice(
@@ -282,7 +876,7 @@ export default function App() {
     if (incoming.length === 0) return;
 
     if (mode === 'replace') {
-      setUnits(incoming);
+      updateUnits(incoming);
       if (incoming[0]) setSelectedUnitId(incoming[0].id);
       showNotice(
         `Fleet import complete: Replaced Fleet Register with ${incoming.length} imported unit${incoming.length === 1 ? '' : 's'}.`
@@ -336,7 +930,7 @@ export default function App() {
       }
     }
 
-    setUnits(toAdd.length > 0 ? [...toAdd, ...nextList] : nextList);
+    updateUnits(toAdd.length > 0 ? [...toAdd, ...nextList] : nextList);
 
     const parts: string[] = [];
     if (added > 0) parts.push(`${added} added`);
@@ -355,7 +949,7 @@ export default function App() {
       set.add(t.position);
       byUnit.set(t.unitId, set);
     }
-    setUnits((prev) =>
+    updateUnits((prev) =>
       prev.map((unit) => {
         const positions = byUnit.get(unit.id);
         if (!positions) return unit;
@@ -393,7 +987,7 @@ export default function App() {
   const handleDeleteUnits = (unitIds: string[]) => {
     if (unitIds.length === 0) return;
     const removeSet = new Set(unitIds);
-    setUnits((prev) => {
+    updateUnits((prev) => {
       const next = prev.filter((u) => !removeSet.has(u.id));
       if (removeSet.has(selectedUnitId)) {
         setSelectedUnitId(next[0]?.id ?? '');
@@ -417,7 +1011,7 @@ export default function App() {
     ) {
       return;
     }
-    setInventoryRows((prev) => {
+    updateInventoryRows((prev) => {
       if (
         key &&
         prev.some((r) => normalizePunchNumber(r.stsPunchNo) === key)
@@ -442,7 +1036,7 @@ export default function App() {
     id: string,
     patch: Partial<NewTyreReceiptRow>
   ) => {
-    setInventoryRows((prev) => {
+    updateInventoryRows((prev) => {
       if (patch.stsPunchNo !== undefined) {
         const key = normalizePunchNumber(patch.stsPunchNo);
         if (
@@ -460,11 +1054,11 @@ export default function App() {
   };
 
   const handleDeleteInventoryRow = (id: string) => {
-    setInventoryRows((prev) => prev.filter((r) => r.id !== id));
+    updateInventoryRows((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleAddMountingRow = (draft: MountingDraft) => {
-    setMountingRows((prev) => {
+    updateMountingRows((prev) => {
       const nextSr =
         prev.reduce((max, r) => Math.max(max, r.srNo), 0) + 1;
       return [
@@ -475,7 +1069,7 @@ export default function App() {
 
     const syncRes = applyMountingLogToFleet(units, draft, inventoryRows);
     if (syncRes.synced) {
-      setUnits(syncRes.units);
+      updateUnits(syncRes.units);
       showNotice(syncRes.message);
     } else if (draft.fleetNumber.trim()) {
       showNotice(`Saved to Mount / Issue "B". ${syncRes.message}`);
@@ -489,7 +1083,7 @@ export default function App() {
     const existing = mountingRows.find((r) => r.id === id);
     const updatedRow = existing ? { ...existing, ...patch } : null;
 
-    setMountingRows((prev) =>
+    updateMountingRows((prev) =>
       prev.map((r) => (r.id === id ? { ...r, ...patch } : r))
     );
 
@@ -500,7 +1094,7 @@ export default function App() {
     ) {
       const syncRes = applyMountingLogToFleet(units, updatedRow, inventoryRows);
       if (syncRes.synced) {
-        setUnits(syncRes.units);
+        updateUnits(syncRes.units);
         showNotice(syncRes.message);
       } else if (
         patch.fleetNumber !== undefined ||
@@ -519,7 +1113,7 @@ export default function App() {
       mountingRows,
       inventoryRows
     );
-    setUnits(result.units);
+    updateUnits(result.units);
     const parts = [
       `Synced ${result.syncedCount} of ${mountingRows.length} Mount / Issue "B" rows to Fleet Register`,
     ];
@@ -534,7 +1128,7 @@ export default function App() {
   };
 
   const handleDeleteMountingRow = (id: string) => {
-    setMountingRows((prev) => prev.filter((r) => r.id !== id));
+    updateMountingRows((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleAddOrderReceiptRow = (draft: OrderReceiptDraft) => {
@@ -549,7 +1143,7 @@ export default function App() {
     }
 
     const stamp = Date.now();
-    setOrderReceiptRows((prev) => {
+    updateOrderReceiptRows((prev) => {
       if (
         key &&
         prev.some((r) => normalizePunchNumber(r.tyrePunchNo) === key)
@@ -567,7 +1161,7 @@ export default function App() {
       );
 
     if (!existsInReceipt) {
-      setInventoryRows((prev) => {
+      updateInventoryRows((prev) => {
         if (
           key &&
           prev.some((r) => normalizePunchNumber(r.stsPunchNo) === key)
@@ -598,7 +1192,7 @@ export default function App() {
     id: string,
     patch: Partial<OrderReceiptRow>
   ) => {
-    setOrderReceiptRows((prev) => {
+    updateOrderReceiptRows((prev) => {
       if (patch.tyrePunchNo !== undefined) {
         const key = normalizePunchNumber(patch.tyrePunchNo);
         if (
@@ -616,7 +1210,7 @@ export default function App() {
   };
 
   const handleDeleteOrderReceiptRow = (id: string) => {
-    setOrderReceiptRows((prev) => prev.filter((r) => r.id !== id));
+    updateOrderReceiptRows((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleImportOrderReceipts = (
@@ -629,7 +1223,7 @@ export default function App() {
       ...row,
       id: `ord-${stamp}-${idx}`,
     }));
-    setOrderReceiptRows((prev) =>
+    updateOrderReceiptRows((prev) =>
       mode === 'replace' ? mapped : [...prev, ...mapped]
     );
 
@@ -645,7 +1239,7 @@ export default function App() {
       );
 
     if (newForReceipt.length > 0) {
-      setInventoryRows((prev) => {
+      updateInventoryRows((prev) => {
         const currentSet = new Set(
           prev.map((r) => normalizePunchNumber(r.stsPunchNo)).filter(Boolean)
         );
@@ -726,7 +1320,7 @@ export default function App() {
       latestInventoryRows =
         mode === 'replace' ? mappedNewInv : [...inventoryRows, ...mappedNewInv];
 
-      setInventoryRows(latestInventoryRows);
+      updateInventoryRows(latestInventoryRows);
     }
 
     let mountSyncedCount = 0;
@@ -741,7 +1335,7 @@ export default function App() {
         id: `mnt-${stamp}-${idx}`,
         srNo: startSr + idx + 1,
       }));
-      setMountingRows((prev) =>
+      updateMountingRows((prev) =>
         mode === 'replace' ? mappedMnt : [...prev, ...mappedMnt]
       );
 
@@ -751,7 +1345,7 @@ export default function App() {
         latestInventoryRows
       );
       if (syncResult.syncedCount > 0) {
-        setUnits(syncResult.units);
+        updateUnits(syncResult.units);
       }
       mountSyncedCount = syncResult.syncedCount;
       mountUnmatched = syncResult.unmatchedUnits;
@@ -805,6 +1399,21 @@ export default function App() {
 
   const isMatrixAllActive = viewMode === 'matrix' && alertFilter === 'all';
   const isAlertsActive = viewMode === 'matrix' && alertFilter !== 'all';
+
+  if (!authReady) {
+    return (
+      <div className="min-h-screen bg-[#F6F8EB] flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-white border border-[#e7ecc4] shadow-sm text-sm font-bold text-slate-800">
+          <Loader2 className="w-5 h-5 animate-spin text-slate-700" />
+          Loading account…
+        </div>
+      </div>
+    );
+  }
+
+  if (!user && !offlineMode) {
+    return <AuthGate onContinueOffline={() => setOfflineMode(true)} />;
+  }
 
   return (
     <div className="min-h-screen bg-[#F6F8EB] text-slate-900">
@@ -953,8 +1562,82 @@ export default function App() {
         {/* Main Content Viewport */}
         <main className="flex-1 min-w-0 flex flex-col md:min-h-0 md:overflow-y-auto pb-1">
           <HeaderBanner />
+          <AccountBar
+            user={user}
+            saving={cloudSaving}
+            onSignOut={handleSignOut}
+            onSignIn={() => setOfflineMode(false)}
+          />
+          {quotaNotice && (
+            <div className="no-print mb-3 flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-amber-50 border border-amber-300 text-xs font-semibold text-amber-900">
+              <span>{quotaNotice}</span>
+              <button
+                type="button"
+                onClick={() => setQuotaNotice(null)}
+                className="text-amber-800 hover:text-amber-950 font-bold cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+          {cloudLoading && (
+            <div className="no-print mb-3 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white border border-[#e7ecc4] text-xs font-semibold text-slate-700">
+              <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
+              Loading live data for {user?.email}…
+            </div>
+          )}
+          {showEmptyWorkspaceSetup && (
+            <div className="no-print mb-4 rounded-3xl bg-white border border-[#e7ecc4] p-5 shadow-[0_10px_24px_-12px_rgba(72,84,12,0.18)]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-base font-black text-slate-950">
+                    Welcome, {user?.displayName || user?.email}
+                  </h3>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Your Gmail cloud workspace is empty. Upload existing data
+                    from this device, load sample records, or start fresh and
+                    import your fleet Excel list.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {hasSavedLocalData && (
+                    <button
+                      type="button"
+                      disabled={seedingCloud}
+                      onClick={handleUploadLocalDataToCloud}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E7F53D] border border-[#cfe022] text-xs font-extrabold text-slate-950 hover:brightness-95 transition cursor-pointer disabled:opacity-60"
+                    >
+                      {seedingCloud ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      Upload Device Data
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={seedingCloud}
+                    onClick={handleLoadSampleDataToCloud}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition cursor-pointer disabled:opacity-60"
+                  >
+                    <Database className="w-3.5 h-3.5" />
+                    Load Sample Fleet
+                  </button>
+                  <button
+                    type="button"
+                    disabled={seedingCloud}
+                    onClick={() => setEmptyPromptDismissed(true)}
+                    className="px-3.5 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700 transition cursor-pointer"
+                  >
+                    Start Empty
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
           {importNotice && (
-            <div className="mb-4 flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 shadow-xs">
+            <div className="no-print mb-4 flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 shadow-xs">
               <span>{importNotice}</span>
               <button
                 type="button"

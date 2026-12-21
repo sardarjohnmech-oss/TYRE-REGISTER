@@ -6,11 +6,18 @@ export const HeaderBanner: React.FC = () => {
       <div className="tyre-track relative w-full h-[76px] sm:h-[88px] rounded-full bg-[#E7F53D] shadow-[0_10px_26px_-10px_rgba(132,158,12,0.45)] flex items-center overflow-hidden border border-[#d4e325]">
         {/* Full-width Title Layer wiped/revealed by the rolling wheel center */}
         <div className="tyre-text-wipe relative z-10 w-full h-full flex items-center justify-center pl-3 pr-[72px] sm:px-24 select-none pointer-events-none">
-          <h1 className="font-display font-normal text-[clamp(18px,6cqw,28px)] sm:text-[48px] uppercase tracking-[0.05em] sm:tracking-[0.08em] leading-none flex items-center gap-2.5 sm:gap-5 whitespace-nowrap">
+          <h1 className="font-display font-black text-[clamp(19px,6.2cqw,30px)] sm:text-[48px] uppercase tracking-[0.04em] sm:tracking-[0.07em] leading-none flex items-center gap-2.5 sm:gap-5 whitespace-nowrap">
             <span
-              className="text-[#090D16]"
+              className="text-[#0F172A]"
               style={{
-                textShadow: '0 2px 0 rgba(255, 255, 255, 0.45)',
+                WebkitTextStroke: '0.6px rgba(255, 255, 255, 0.35)',
+                textShadow: [
+                  '-1px 1px 0 #334155',
+                  '-2px 2px 0 #1E293B',
+                  '-3px 3px 0 #0F172A',
+                  '-4px 4px 0 #020617',
+                  '-6px 7px 10px rgba(15, 23, 42, 0.34)',
+                ].join(', '),
               }}
             >
               TYRE
@@ -18,9 +25,15 @@ export const HeaderBanner: React.FC = () => {
             <span
               className="text-white"
               style={{
-                WebkitTextStroke: '1.5px rgba(9, 13, 22, 0.28)',
-                textShadow:
-                  '0 2px 0 rgba(9, 13, 22, 0.26), 0 5px 12px rgba(9, 13, 22, 0.2)',
+                WebkitTextStroke: '1px #1E293B',
+                textShadow: [
+                  '-1px 1px 0 #E2E8F0',
+                  '-2px 2px 0 #475569',
+                  '-3px 3px 0 #1E3A8A',
+                  '-4px 4px 0 #172554',
+                  '-5px 5px 0 #0F172A',
+                  '-7px 8px 12px rgba(15, 23, 42, 0.38)',
+                ].join(', '),
               }}
             >
               REGISTER
