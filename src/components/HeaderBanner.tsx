@@ -2,12 +2,12 @@ import React from 'react';
 
 export const HeaderBanner: React.FC = () => {
   return (
-    <header className="w-full mb-3 shrink-0">
+    <header className="sticky top-0 z-40 w-full shrink-0 -mx-1 px-1 pt-1 pb-2.5 bg-[#F2EFFD]/95 backdrop-blur-sm md:static md:mx-0 md:px-0 md:pt-0 md:pb-3">
       <div
         className="tyre-track glass-purple relative w-full h-[76px] sm:h-[88px] rounded-full flex items-center overflow-hidden border border-[#A394E4]/70"
         style={{
           backgroundImage:
-            'radial-gradient(ellipse 34% 120% at 54% 12%, rgba(218, 211, 252, 0.48) 0%, rgba(163, 148, 228, 0.16) 44%, transparent 72%), linear-gradient(90deg, rgba(52, 34, 147, 0.42) 0%, rgba(88, 65, 209, 0) 14%, rgba(255, 255, 255, 0.08) 46%, rgba(235, 230, 255, 0.34) 55%, rgba(138, 120, 238, 0.12) 63%, rgba(66, 46, 180, 0.28) 100%), linear-gradient(178deg, #8674EE 0%, #5C45D6 24%, #523DC2 64%, #3B28A2 100%)',
+            'linear-gradient(90deg, rgba(52, 34, 147, 0.38) 0%, rgba(163, 148, 228, 0.14) 16%, rgba(88, 65, 209, 0) 32%, rgba(88, 65, 209, 0) 68%, rgba(163, 148, 228, 0.14) 84%, rgba(52, 34, 147, 0.38) 100%), linear-gradient(178deg, #8674EE 0%, #5C45D6 24%, #523DC2 64%, #3B28A2 100%)',
         }}
       >
         {/* Top curved glass specular reflection rim */}
@@ -18,20 +18,12 @@ export const HeaderBanner: React.FC = () => {
               'linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(218, 211, 252, 0.12) 60%, rgba(255, 255, 255, 0) 100%)',
           }}
         />
-        {/* Crisp vertical glass shine band echoing the Lumine mug highlight */}
-        <div
-          className="hidden sm:block absolute top-0 bottom-0 left-[54%] w-[10%] pointer-events-none z-0 blur-[1px]"
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(226,220,255,0.28) 42%, rgba(255,255,255,0.42) 56%, rgba(218,211,252,0.12) 78%, rgba(255,255,255,0) 100%)',
-          }}
-        />
-        {/* Subtle luminous hairline curve mirroring the mug surface graphic */}
+        {/* Subtle luminous hairline curve mirroring the glass surface graphic */}
         <svg
           viewBox="0 0 1200 90"
           preserveAspectRatio="none"
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full pointer-events-none z-0 opacity-35"
+          className="absolute inset-0 w-full h-full pointer-events-none z-0 opacity-30"
         >
           <path
             d="M 760 -4 Q 690 48 520 56 L 260 56"
@@ -47,8 +39,8 @@ export const HeaderBanner: React.FC = () => {
           />
         </svg>
 
-        {/* Full-width Title Layer wiped/revealed by the rolling wheel center */}
-        <div className="tyre-text-wipe relative z-10 w-full h-full flex items-center justify-center pl-3 pr-[72px] sm:px-24 select-none pointer-events-none">
+        {/* Full-width Always-Visible Title Layer */}
+        <div className="relative z-10 w-full h-full flex items-center justify-center px-4 sm:px-24 select-none pointer-events-none">
           <h1 className="font-display font-extrabold text-[clamp(24px,7.5cqw,34px)] sm:text-[54px] tracking-[-0.035em] leading-none pb-1 whitespace-nowrap">
             <span className="text-[#E0DAFF] drop-shadow-[0_1px_3px_rgba(32,18,112,0.35)]">
               Tyre
@@ -59,8 +51,8 @@ export const HeaderBanner: React.FC = () => {
           </h1>
         </div>
 
-        {/* Full-width Rolling Tyre riding in front of the wipe edge */}
-        <div className="tyre-mover absolute left-0 top-1/2 -translate-y-1/2 z-20 flex items-center justify-center pointer-events-none">
+        {/* Full-width Rolling Tyre crossing smoothly left and right behind the title */}
+        <div className="tyre-mover absolute left-0 top-1/2 -translate-y-1/2 z-[5] flex items-center justify-center pointer-events-none">
           <svg
             viewBox="0 0 120 120"
             className="tyre-spinner w-[64px] h-[64px] sm:w-[76px] sm:h-[76px] drop-shadow-[0_4px_8px_rgba(0,0,0,0.35)]"

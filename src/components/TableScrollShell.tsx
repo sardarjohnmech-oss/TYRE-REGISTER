@@ -92,7 +92,7 @@ export const TableScrollShell: React.FC<TableScrollShellProps> = ({
       <div
         ref={tableScrollRef}
         onScroll={handleTableScroll}
-        className="overflow-auto matrix-scroll matrix-scroll-inner flex-1 min-h-[340px]"
+        className="overflow-x-auto matrix-scroll matrix-scroll-inner"
       >
         {children}
       </div>

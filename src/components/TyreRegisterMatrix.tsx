@@ -653,7 +653,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
     (categoryFilter !== 'All' ? 1 : 0) + (alertFilter !== 'all' ? 1 : 0);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 gap-4">
+    <div className="flex flex-col gap-4 pb-2">
       {/* Top Context Pill (matches "DASHBOARD (eye)" pill in reference) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="soft-pill inline-flex items-center gap-2.5 px-4 py-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
@@ -1132,7 +1132,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       )}
 
       {/* Main White Rounded Register Table (Vertical Per-Tyre Rows Matching Reference Columns) */}
-      <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
+      <div className="soft-card overflow-clip flex flex-col">
         <TableScrollShell>
           <table className="w-full min-w-[1740px] border-collapse text-xs">
             <thead className="sticky top-0 z-30">

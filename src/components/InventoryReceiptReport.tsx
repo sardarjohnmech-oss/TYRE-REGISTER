@@ -306,7 +306,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 gap-4">
+    <div className="flex flex-col gap-4 pb-2">
       {/* Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="soft-pill inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900">
@@ -464,7 +464,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
       )}
 
       {/* Rounded White Table matching Register App Color System */}
-      <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
+      <div className="soft-card overflow-clip flex flex-col">
         <div className="px-4 py-2.5 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between gap-2 shrink-0">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
             New Tyre Receipt (Inventory Input &ldquo;A&rdquo; Report)

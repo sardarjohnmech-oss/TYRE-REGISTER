@@ -8,18 +8,12 @@ import {
   where,
 } from 'firebase/firestore';
 import {
-  AlertTriangle,
-  ArrowLeftRight,
-  ClipboardList,
   Database,
-  Download,
-  Gauge,
   Loader2,
-  PackagePlus,
-  TableProperties,
   Upload,
 } from 'lucide-react';
-import { AccountBar } from './components/AccountBar';
+import { NavIcons, PuzzleNavRail } from './components/PuzzleNavRail';
+import { AccountBar, LiveActivityEvent, LiveSyncState } from './components/AccountBar';
 import { AddUnitModal } from './components/AddUnitModal';
 import { AuthGate } from './components/AuthGate';
 import { FleetImportMode, ImportFleetModal } from './components/ImportFleetModal';
@@ -68,6 +62,7 @@ import {
 import { auth, db, signOutUser } from './firebase';
 import {
   ensureUserWorkspace,
+  fetchCollectionFromServer,
   markWorkspaceSampleLoaded,
   syncCollectionDiff,
 } from './services/firestoreSync';
@@ -171,6 +166,11 @@ export default function App() {
   const [offlineMode, setOfflineMode] = useState(false);
   const [cloudLoading, setCloudLoading] = useState(false);
   const [cloudSaving, setCloudSaving] = useState(false);
+  const [refreshingCloud, setRefreshingCloud] = useState(false);
+  const [syncState, setSyncState] = useState<LiveSyncState>('connecting');
+  const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [recentEvents, setRecentEvents] = useState<LiveActivityEvent[]>([]);
   const [quotaNotice, setQuotaNotice] = useState<string | null>(null);
   const [fatalError, setFatalError] = useState<Error | null>(null);
   const [emptyPromptDismissed, setEmptyPromptDismissed] = useState(false);
@@ -202,14 +202,35 @@ export default function App() {
   const syncedMountingRef = useRef<Map<string, string>>(new Map());
   const syncedOrdersRef = useRef<Map<string, string>>(new Map());
 
-  // Mark dirty ONLY on user-triggered mutations, never inside onSnapshot
+  // Mark dirty ONLY on user-triggered mutations, never inside onSnapshot.
+  // Monotonic versions guarantee edits made during an in-flight batch are never lost.
   const dirtyUnitsRef = useRef(false);
   const dirtyInventoryRef = useRef(false);
   const dirtyMountingRef = useRef(false);
   const dirtyOrdersRef = useRef(false);
+  const mutVerRef = useRef({ units: 0, inventory: 0, mounting: 0, orders: 0 });
+  const inFlightRef = useRef({
+    units: false,
+    inventory: false,
+    mounting: false,
+    orders: false,
+  });
+  const fromCacheRef = useRef({
+    units: false,
+    inventory: false,
+    mounting: false,
+    orders: false,
+  });
   const saveTimerRef = useRef<number | null>(null);
+  const workspaceReadyRef = useRef<Promise<unknown> | null>(null);
+  const liveInitRef = useRef({
+    units: false,
+    inventory: false,
+    mounting: false,
+    orders: false,
+  });
 
-  // Track latest state in refs for reliable flush on sign-out
+  // Track latest state in refs for reliable flush on sign-out / visibilitychange
   const unitsRef = useRef<FleetUnit[]>(units);
   const inventoryRef = useRef<NewTyreReceiptRow[]>(inventoryRows);
   const mountingRef = useRef<MountingLogRow[]>(mountingRows);
@@ -228,15 +249,22 @@ export default function App() {
     ordersRef.current = orderReceiptRows;
   }, [orderReceiptRows]);
 
+  const pushActivityEvents = useCallback((events: LiveActivityEvent[]) => {
+    if (events.length === 0) return;
+    setRecentEvents((prev) => [...events, ...prev].slice(0, 20));
+  }, []);
+
   // Helper wrappers that mark local edits dirty for debounced cloud sync
   const updateUnits = useCallback((action: SetStateAction<FleetUnit[]>) => {
     dirtyUnitsRef.current = true;
+    mutVerRef.current.units += 1;
     setUnits(action);
   }, []);
 
   const updateInventoryRows = useCallback(
     (action: SetStateAction<NewTyreReceiptRow[]>) => {
       dirtyInventoryRef.current = true;
+      mutVerRef.current.inventory += 1;
       setInventoryRows(action);
     },
     []
@@ -245,6 +273,7 @@ export default function App() {
   const updateMountingRows = useCallback(
     (action: SetStateAction<MountingLogRow[]>) => {
       dirtyMountingRef.current = true;
+      mutVerRef.current.mounting += 1;
       setMountingRows(action);
     },
     []
@@ -253,100 +282,226 @@ export default function App() {
   const updateOrderReceiptRows = useCallback(
     (action: SetStateAction<OrderReceiptRow[]>) => {
       dirtyOrdersRef.current = true;
+      mutVerRef.current.orders += 1;
       setOrderReceiptRows(action);
     },
     []
   );
 
-  const flushPendingCloudSaves = useCallback(async (uid: string) => {
-    if (
-      !dirtyUnitsRef.current &&
-      !dirtyInventoryRef.current &&
-      !dirtyMountingRef.current &&
-      !dirtyOrdersRef.current
-    ) {
-      return;
-    }
+  const flushPendingCloudSaves = useCallback(
+    async (uid: string) => {
+      if (
+        !dirtyUnitsRef.current &&
+        !dirtyInventoryRef.current &&
+        !dirtyMountingRef.current &&
+        !dirtyOrdersRef.current
+      ) {
+        return;
+      }
 
-    const saveUnits = dirtyUnitsRef.current;
-    const saveInv = dirtyInventoryRef.current;
-    const saveMnt = dirtyMountingRef.current;
-    const saveOrd = dirtyOrdersRef.current;
+      const saveUnits = dirtyUnitsRef.current && !inFlightRef.current.units;
+      const saveInv =
+        dirtyInventoryRef.current && !inFlightRef.current.inventory;
+      const saveMnt = dirtyMountingRef.current && !inFlightRef.current.mounting;
+      const saveOrd = dirtyOrdersRef.current && !inFlightRef.current.orders;
 
-    dirtyUnitsRef.current = false;
-    dirtyInventoryRef.current = false;
-    dirtyMountingRef.current = false;
-    dirtyOrdersRef.current = false;
+      if (!saveUnits && !saveInv && !saveMnt && !saveOrd) {
+        return;
+      }
 
-    setCloudSaving(true);
-    try {
-      const tasks: Promise<void>[] = [];
-      if (saveUnits) {
-        tasks.push(
-          syncCollectionDiff(
-            uid,
-            'units',
-            syncedUnitsRef.current,
-            unitsRef.current,
-            sanitizeFleetUnitPayload
-          ).then((nextMap) => {
-            syncedUnitsRef.current = nextMap;
-          })
-        );
+      const startVer = {
+        units: mutVerRef.current.units,
+        inventory: mutVerRef.current.inventory,
+        mounting: mutVerRef.current.mounting,
+        orders: mutVerRef.current.orders,
+      };
+
+      if (saveUnits) inFlightRef.current.units = true;
+      if (saveInv) inFlightRef.current.inventory = true;
+      if (saveMnt) inFlightRef.current.mounting = true;
+      if (saveOrd) inFlightRef.current.orders = true;
+
+      setCloudSaving(true);
+      setSyncState('saving');
+
+      const timeStr = new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      const savedEvents: LiveActivityEvent[] = [];
+
+      try {
+        // Ensure workspace root doc exists before any create rule check
+        if (workspaceReadyRef.current) {
+          await workspaceReadyRef.current;
+        } else {
+          await ensureUserWorkspace(uid);
+        }
+
+        const tasks: Promise<void>[] = [];
+        if (saveUnits) {
+          const snapshotItems = unitsRef.current;
+          tasks.push(
+            syncCollectionDiff(
+              uid,
+              'units',
+              syncedUnitsRef.current,
+              snapshotItems,
+              sanitizeFleetUnitPayload
+            )
+              .then((nextMap) => {
+                syncedUnitsRef.current = nextMap;
+                if (mutVerRef.current.units === startVer.units) {
+                  dirtyUnitsRef.current = false;
+                }
+                savedEvents.push({
+                  id: `local-units-${Date.now()}-${Math.random()}`,
+                  time: timeStr,
+                  source: 'local',
+                  collectionLabel: 'Register',
+                  action: 'Updated',
+                  itemLabel: `${snapshotItems.length} units`,
+                });
+              })
+              .finally(() => {
+                inFlightRef.current.units = false;
+              })
+          );
+        }
+        if (saveInv) {
+          const snapshotItems = inventoryRef.current;
+          tasks.push(
+            syncCollectionDiff(
+              uid,
+              'inventory',
+              syncedInventoryRef.current,
+              snapshotItems,
+              sanitizeInventoryPayload
+            )
+              .then((nextMap) => {
+                syncedInventoryRef.current = nextMap;
+                if (mutVerRef.current.inventory === startVer.inventory) {
+                  dirtyInventoryRef.current = false;
+                }
+                savedEvents.push({
+                  id: `local-inv-${Date.now()}-${Math.random()}`,
+                  time: timeStr,
+                  source: 'local',
+                  collectionLabel: 'Receipt A',
+                  action: 'Updated',
+                  itemLabel: `${snapshotItems.length} rows`,
+                });
+              })
+              .finally(() => {
+                inFlightRef.current.inventory = false;
+              })
+          );
+        }
+        if (saveMnt) {
+          const snapshotItems = mountingRef.current;
+          tasks.push(
+            syncCollectionDiff(
+              uid,
+              'mounting',
+              syncedMountingRef.current,
+              snapshotItems,
+              sanitizeMountingPayload
+            )
+              .then((nextMap) => {
+                syncedMountingRef.current = nextMap;
+                if (mutVerRef.current.mounting === startVer.mounting) {
+                  dirtyMountingRef.current = false;
+                }
+                savedEvents.push({
+                  id: `local-mnt-${Date.now()}-${Math.random()}`,
+                  time: timeStr,
+                  source: 'local',
+                  collectionLabel: 'Mount B',
+                  action: 'Updated',
+                  itemLabel: `${snapshotItems.length} rows`,
+                });
+              })
+              .finally(() => {
+                inFlightRef.current.mounting = false;
+              })
+          );
+        }
+        if (saveOrd) {
+          const snapshotItems = ordersRef.current;
+          tasks.push(
+            syncCollectionDiff(
+              uid,
+              'orders',
+              syncedOrdersRef.current,
+              snapshotItems,
+              sanitizeOrderReceiptPayload
+            )
+              .then((nextMap) => {
+                syncedOrdersRef.current = nextMap;
+                if (mutVerRef.current.orders === startVer.orders) {
+                  dirtyOrdersRef.current = false;
+                }
+                savedEvents.push({
+                  id: `local-ord-${Date.now()}-${Math.random()}`,
+                  time: timeStr,
+                  source: 'local',
+                  collectionLabel: 'Order',
+                  action: 'Updated',
+                  itemLabel: `${snapshotItems.length} rows`,
+                });
+              })
+              .finally(() => {
+                inFlightRef.current.orders = false;
+              })
+          );
+        }
+        await Promise.all(tasks);
+        setQuotaNotice(null);
+        setSyncError(null);
+        setLastSyncedAt(new Date());
+        if (savedEvents.length > 0) {
+          pushActivityEvents(savedEvents);
+        }
+
+        // If user edited again while the batch was in flight, schedule another flush
+        if (
+          dirtyUnitsRef.current ||
+          dirtyInventoryRef.current ||
+          dirtyMountingRef.current ||
+          dirtyOrdersRef.current
+        ) {
+          if (saveTimerRef.current !== null) {
+            window.clearTimeout(saveTimerRef.current);
+          }
+          saveTimerRef.current = window.setTimeout(() => {
+            saveTimerRef.current = null;
+            void flushPendingCloudSaves(uid);
+          }, SAVE_DEBOUNCE_MS);
+        } else {
+          const anyCached = Object.values(fromCacheRef.current).some(Boolean);
+          setSyncState(anyCached ? 'cached' : 'live');
+        }
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          setQuotaNotice(
+            'Free daily database write quota exceeded. Changes stay in memory on this tab until quota resets tomorrow at midnight Pacific time.'
+          );
+          setSyncState('error');
+        } else {
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error('Cloud save error:', msg);
+          setSyncError(
+            'Could not save latest change to cloud. Check your internet connection and tap Retry Sync.'
+          );
+          setSyncState('error');
+        }
+      } finally {
+        setCloudSaving(false);
       }
-      if (saveInv) {
-        tasks.push(
-          syncCollectionDiff(
-            uid,
-            'inventory',
-            syncedInventoryRef.current,
-            inventoryRef.current,
-            sanitizeInventoryPayload
-          ).then((nextMap) => {
-            syncedInventoryRef.current = nextMap;
-          })
-        );
-      }
-      if (saveMnt) {
-        tasks.push(
-          syncCollectionDiff(
-            uid,
-            'mounting',
-            syncedMountingRef.current,
-            mountingRef.current,
-            sanitizeMountingPayload
-          ).then((nextMap) => {
-            syncedMountingRef.current = nextMap;
-          })
-        );
-      }
-      if (saveOrd) {
-        tasks.push(
-          syncCollectionDiff(
-            uid,
-            'orders',
-            syncedOrdersRef.current,
-            ordersRef.current,
-            sanitizeOrderReceiptPayload
-          ).then((nextMap) => {
-            syncedOrdersRef.current = nextMap;
-          })
-        );
-      }
-      await Promise.all(tasks);
-      setQuotaNotice(null);
-    } catch (err) {
-      if (isQuotaExceededError(err)) {
-        setQuotaNotice(
-          'Free daily database write quota exceeded. Changes stay in memory on this tab until quota resets tomorrow at midnight Pacific time.'
-        );
-      } else {
-        setFatalError(err instanceof Error ? err : new Error(String(err)));
-      }
-    } finally {
-      setCloudSaving(false);
-    }
-  }, []);
+    },
+    [pushActivityEvents]
+  );
 
   // Auth listener
   useEffect(() => {
@@ -428,13 +583,31 @@ export default function App() {
       dirtyInventoryRef.current = false;
       dirtyMountingRef.current = false;
       dirtyOrdersRef.current = false;
+      inFlightRef.current = {
+        units: false,
+        inventory: false,
+        mounting: false,
+        orders: false,
+      };
+      liveInitRef.current = {
+        units: false,
+        inventory: false,
+        mounting: false,
+        orders: false,
+      };
+      workspaceReadyRef.current = null;
       if (!offlineMode) {
         setUnits([]);
         setInventoryRows([]);
         setMountingRows([]);
         setOrderReceiptRows([]);
+        setSyncState('offline');
+      } else {
+        setSyncState('offline');
       }
       setCloudLoading(false);
+      setSyncError(null);
+      setRecentEvents([]);
       setEmptyPromptDismissed(false);
       return;
     }
@@ -442,8 +615,11 @@ export default function App() {
     let cancelled = false;
     const unsubs: Array<() => void> = [];
     setCloudLoading(true);
+    setSyncState('connecting');
+    setSyncError(null);
     setQuotaNotice(null);
     setEmptyPromptDismissed(false);
+    setRecentEvents([]);
 
     // Clear previous account data immediately on switch
     setUnits([]);
@@ -454,6 +630,18 @@ export default function App() {
     syncedInventoryRef.current = new Map();
     syncedMountingRef.current = new Map();
     syncedOrdersRef.current = new Map();
+    liveInitRef.current = {
+      units: false,
+      inventory: false,
+      mounting: false,
+      orders: false,
+    };
+    fromCacheRef.current = {
+      units: false,
+      inventory: false,
+      mounting: false,
+      orders: false,
+    };
 
     const loaded = {
       units: false,
@@ -461,8 +649,31 @@ export default function App() {
       mounting: false,
       orders: false,
     };
-    const markLoaded = (key: keyof typeof loaded) => {
+
+    const updateOverallConnection = () => {
+      if (cancelled) return;
+      if (
+        dirtyUnitsRef.current ||
+        dirtyInventoryRef.current ||
+        dirtyMountingRef.current ||
+        dirtyOrdersRef.current ||
+        inFlightRef.current.units ||
+        inFlightRef.current.inventory ||
+        inFlightRef.current.mounting ||
+        inFlightRef.current.orders
+      ) {
+        return;
+      }
+      const anyCached = Object.values(fromCacheRef.current).some(Boolean);
+      setSyncState(anyCached ? 'cached' : 'live');
+    };
+
+    const markLoaded = (key: keyof typeof loaded, fromCache: boolean) => {
       loaded[key] = true;
+      fromCacheRef.current[key] = fromCache;
+      if (!fromCache) {
+        setLastSyncedAt(new Date());
+      }
       if (
         !cancelled &&
         loaded.units &&
@@ -471,6 +682,54 @@ export default function App() {
         loaded.orders
       ) {
         setCloudLoading(false);
+        updateOverallConnection();
+      }
+    };
+
+    const recordRemoteChanges = <T extends Record<string, unknown>>(
+      key: keyof typeof loaded,
+      collectionLabel: string,
+      changes: Array<{ type: 'added' | 'modified' | 'removed'; doc: { id: string; data: () => unknown } }>,
+      labelOf: (item: T, id: string) => string
+    ) => {
+      if (!liveInitRef.current[key]) {
+        liveInitRef.current[key] = true;
+        return;
+      }
+      if (changes.length === 0) return;
+      const timeStr = new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      const events: LiveActivityEvent[] = changes.slice(0, 6).map((ch, idx) => {
+        const data = ch.doc.data() as T;
+        const action =
+          ch.type === 'added'
+            ? 'Added'
+            : ch.type === 'modified'
+              ? 'Updated'
+              : 'Removed';
+        return {
+          id: `rem-${key}-${Date.now()}-${idx}`,
+          time: timeStr,
+          source: 'remote',
+          collectionLabel,
+          action,
+          itemLabel: labelOf(data, ch.doc.id),
+        };
+      });
+      pushActivityEvents(events);
+      const first = events[0];
+      if (first) {
+        setImportNotice(
+          `Live update (${first.collectionLabel}): ${first.itemLabel} ${first.action.toLowerCase()} from another device.`
+        );
+        window.setTimeout(() => {
+          setImportNotice((curr) =>
+            curr && curr.startsWith('Live update (') ? null : curr
+          );
+        }, 4500);
       }
     };
 
@@ -480,149 +739,237 @@ export default function App() {
         setQuotaNotice(
           'Free daily database read quota exceeded. Quota resets tomorrow at midnight Pacific time.'
         );
+        setSyncState('error');
         setCloudLoading(false);
         return;
       }
-      try {
-        handleFirestoreError(error, OperationType.LIST, path);
-      } catch (wrapped) {
-        setFatalError(wrapped instanceof Error ? wrapped : new Error(String(wrapped)));
-      }
+      const msg = error instanceof Error ? error.message : String(error);
+      console.error('Live snapshot error:', path, msg);
+      setSyncError(
+        `Live sync interrupted on ${path.split('/').pop() ?? 'data'}. Tap Retry Sync to reconnect.`
+      );
+      setSyncState('error');
+      setCloudLoading(false);
     };
 
-    ensureUserWorkspace(activeUid)
-      .then(() => {
-        if (cancelled) return;
-
-        const unitsPath = `users/${activeUid}/units`;
-        unsubs.push(
-          onSnapshot(
-            query(
-              collection(db, 'users', activeUid, 'units'),
-              where('ownerId', '==', activeUid),
-              limit(UNITS_LIMIT)
-            ),
-            (snap) => {
-              if (cancelled || dirtyUnitsRef.current) {
-                markLoaded('units');
-                return;
-              }
-              const items = sortUnits(
-                snap.docs.map((d) => d.data() as FleetUnit)
-              );
-              syncedUnitsRef.current = buildJsonMap(
-                items,
-                sanitizeFleetUnitPayload
-              );
-              setUnits(items);
-              markLoaded('units');
-            },
-            (err) => handleSnapshotErr(unitsPath, err)
-          )
-        );
-
-        const invPath = `users/${activeUid}/inventory`;
-        unsubs.push(
-          onSnapshot(
-            query(
-              collection(db, 'users', activeUid, 'inventory'),
-              where('ownerId', '==', activeUid),
-              limit(REPORT_LIMIT)
-            ),
-            (snap) => {
-              if (cancelled || dirtyInventoryRef.current) {
-                markLoaded('inventory');
-                return;
-              }
-              const items = sortBySrNo(
-                snap.docs.map((d) => d.data() as NewTyreReceiptRow)
-              );
-              syncedInventoryRef.current = buildJsonMap(
-                items,
-                sanitizeInventoryPayload
-              );
-              setInventoryRows(items);
-              markLoaded('inventory');
-            },
-            (err) => handleSnapshotErr(invPath, err)
-          )
-        );
-
-        const mntPath = `users/${activeUid}/mounting`;
-        unsubs.push(
-          onSnapshot(
-            query(
-              collection(db, 'users', activeUid, 'mounting'),
-              where('ownerId', '==', activeUid),
-              limit(REPORT_LIMIT)
-            ),
-            (snap) => {
-              if (cancelled || dirtyMountingRef.current) {
-                markLoaded('mounting');
-                return;
-              }
-              const items = sortBySrNo(
-                snap.docs.map((d) => d.data() as MountingLogRow)
-              );
-              syncedMountingRef.current = buildJsonMap(
-                items,
-                sanitizeMountingPayload
-              );
-              setMountingRows(items);
-              markLoaded('mounting');
-            },
-            (err) => handleSnapshotErr(mntPath, err)
-          )
-        );
-
-        const ordPath = `users/${activeUid}/orders`;
-        unsubs.push(
-          onSnapshot(
-            query(
-              collection(db, 'users', activeUid, 'orders'),
-              where('ownerId', '==', activeUid),
-              limit(REPORT_LIMIT)
-            ),
-            (snap) => {
-              if (cancelled || dirtyOrdersRef.current) {
-                markLoaded('orders');
-                return;
-              }
-              const items = sortOrders(
-                snap.docs.map((d) => d.data() as OrderReceiptRow)
-              );
-              syncedOrdersRef.current = buildJsonMap(
-                items,
-                sanitizeOrderReceiptPayload
-              );
-              setOrderReceiptRows(items);
-              markLoaded('orders');
-            },
-            (err) => handleSnapshotErr(ordPath, err)
-          )
-        );
-      })
-      .catch((err) => {
-        if (cancelled) return;
+    // Ensure workspace exists in parallel (never blocks live snapshot listeners from attaching)
+    const wsPromise = ensureUserWorkspace(activeUid).catch((err) => {
+      if (!cancelled) {
         if (isQuotaExceededError(err)) {
           setQuotaNotice(
             'Free daily database quota exceeded. Quota resets tomorrow at midnight Pacific time.'
           );
-          setCloudLoading(false);
         } else {
-          setFatalError(err instanceof Error ? err : new Error(String(err)));
+          const msg = err instanceof Error ? err.message : String(err);
+          console.error('Workspace init error:', msg);
+          setSyncError(
+            'Could not initialize cloud workspace. Check internet connection and tap Retry Sync.'
+          );
+          setSyncState('error');
         }
-      });
+      }
+    });
+    workspaceReadyRef.current = wsPromise;
+
+    // Attach all 4 real-time listeners immediately with metadata tracking
+    const unitsPath = `users/${activeUid}/units`;
+    unsubs.push(
+      onSnapshot(
+        query(
+          collection(db, 'users', activeUid, 'units'),
+          where('ownerId', '==', activeUid),
+          limit(UNITS_LIMIT)
+        ),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (cancelled) return;
+          if (snap.metadata.hasPendingWrites) {
+            setSyncState('saving');
+            return;
+          }
+          if (dirtyUnitsRef.current || inFlightRef.current.units) {
+            markLoaded('units', snap.metadata.fromCache);
+            return;
+          }
+          const items = sortUnits(snap.docs.map((d) => d.data() as FleetUnit));
+          syncedUnitsRef.current = buildJsonMap(items, sanitizeFleetUnitPayload);
+          setUnits(items);
+          if (!snap.metadata.fromCache) {
+            setSyncError(null);
+            recordRemoteChanges<Record<string, unknown>>(
+              'units',
+              'Register',
+              snap.docChanges(),
+              (d, id) => String(d.unitNumber || id)
+            );
+          }
+          markLoaded('units', snap.metadata.fromCache);
+          updateOverallConnection();
+        },
+        (err) => handleSnapshotErr(unitsPath, err)
+      )
+    );
+
+    const invPath = `users/${activeUid}/inventory`;
+    unsubs.push(
+      onSnapshot(
+        query(
+          collection(db, 'users', activeUid, 'inventory'),
+          where('ownerId', '==', activeUid),
+          limit(REPORT_LIMIT)
+        ),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (cancelled) return;
+          if (snap.metadata.hasPendingWrites) {
+            setSyncState('saving');
+            return;
+          }
+          if (dirtyInventoryRef.current || inFlightRef.current.inventory) {
+            markLoaded('inventory', snap.metadata.fromCache);
+            return;
+          }
+          const items = sortBySrNo(
+            snap.docs.map((d) => d.data() as NewTyreReceiptRow)
+          );
+          syncedInventoryRef.current = buildJsonMap(
+            items,
+            sanitizeInventoryPayload
+          );
+          setInventoryRows(items);
+          if (!snap.metadata.fromCache) {
+            setSyncError(null);
+            recordRemoteChanges<Record<string, unknown>>(
+              'inventory',
+              'Receipt A',
+              snap.docChanges(),
+              (d, id) => String(d.stsPunchNo || id)
+            );
+          }
+          markLoaded('inventory', snap.metadata.fromCache);
+          updateOverallConnection();
+        },
+        (err) => handleSnapshotErr(invPath, err)
+      )
+    );
+
+    const mntPath = `users/${activeUid}/mounting`;
+    unsubs.push(
+      onSnapshot(
+        query(
+          collection(db, 'users', activeUid, 'mounting'),
+          where('ownerId', '==', activeUid),
+          limit(REPORT_LIMIT)
+        ),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (cancelled) return;
+          if (snap.metadata.hasPendingWrites) {
+            setSyncState('saving');
+            return;
+          }
+          if (dirtyMountingRef.current || inFlightRef.current.mounting) {
+            markLoaded('mounting', snap.metadata.fromCache);
+            return;
+          }
+          const items = sortBySrNo(
+            snap.docs.map((d) => d.data() as MountingLogRow)
+          );
+          syncedMountingRef.current = buildJsonMap(
+            items,
+            sanitizeMountingPayload
+          );
+          setMountingRows(items);
+          if (!snap.metadata.fromCache) {
+            setSyncError(null);
+            recordRemoteChanges<Record<string, unknown>>(
+              'mounting',
+              'Mount B',
+              snap.docChanges(),
+              (d, id) => String(d.fleetNumber || d.stsPunchNo || id)
+            );
+          }
+          markLoaded('mounting', snap.metadata.fromCache);
+          updateOverallConnection();
+        },
+        (err) => handleSnapshotErr(mntPath, err)
+      )
+    );
+
+    const ordPath = `users/${activeUid}/orders`;
+    unsubs.push(
+      onSnapshot(
+        query(
+          collection(db, 'users', activeUid, 'orders'),
+          where('ownerId', '==', activeUid),
+          limit(REPORT_LIMIT)
+        ),
+        { includeMetadataChanges: true },
+        (snap) => {
+          if (cancelled) return;
+          if (snap.metadata.hasPendingWrites) {
+            setSyncState('saving');
+            return;
+          }
+          if (dirtyOrdersRef.current || inFlightRef.current.orders) {
+            markLoaded('orders', snap.metadata.fromCache);
+            return;
+          }
+          const items = sortOrders(
+            snap.docs.map((d) => d.data() as OrderReceiptRow)
+          );
+          syncedOrdersRef.current = buildJsonMap(
+            items,
+            sanitizeOrderReceiptPayload
+          );
+          setOrderReceiptRows(items);
+          if (!snap.metadata.fromCache) {
+            setSyncError(null);
+            recordRemoteChanges<Record<string, unknown>>(
+              'orders',
+              'Order',
+              snap.docChanges(),
+              (d, id) => String(d.tyrePunchNo || id)
+            );
+          }
+          markLoaded('orders', snap.metadata.fromCache);
+          updateOverallConnection();
+        },
+        (err) => handleSnapshotErr(ordPath, err)
+      )
+    );
+
+    // Flush pending local edits immediately if user switches app/tab or closes browser
+    const handleVisibilityOrHide = () => {
+      if (document.visibilityState === 'hidden') {
+        if (saveTimerRef.current !== null) {
+          window.clearTimeout(saveTimerRef.current);
+          saveTimerRef.current = null;
+        }
+        void flushPendingCloudSaves(activeUid);
+      }
+    };
+    const handlePageHide = () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      void flushPendingCloudSaves(activeUid);
+    };
+    document.addEventListener('visibilitychange', handleVisibilityOrHide);
+    window.addEventListener('pagehide', handlePageHide);
 
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', handleVisibilityOrHide);
+      window.removeEventListener('pagehide', handlePageHide);
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
         saveTimerRef.current = null;
       }
       unsubs.forEach((fn) => fn());
     };
-  }, [authReady, activeUid, offlineMode]);
+  }, [authReady, activeUid, offlineMode, flushPendingCloudSaves, pushActivityEvents]);
 
   // Debounced cloud flush whenever user edits any collection (>= 1s to conserve free tier quota)
   useEffect(() => {
@@ -685,6 +1032,10 @@ export default function App() {
       dirtyInventoryRef.current = localInv.length > 0;
       dirtyMountingRef.current = localMnt.length > 0;
       dirtyOrdersRef.current = localOrd.length > 0;
+      mutVerRef.current.units += 1;
+      mutVerRef.current.inventory += 1;
+      mutVerRef.current.mounting += 1;
+      mutVerRef.current.orders += 1;
       unitsRef.current = sortUnits(localUnits);
       inventoryRef.current = sortBySrNo(localInv);
       mountingRef.current = sortBySrNo(localMnt);
@@ -698,8 +1049,91 @@ export default function App() {
       showNotice(
         `Uploaded device data to ${user?.email ?? 'your account'}: ${localUnits.length} units, ${localInv.length} receipts, ${localMnt.length} mounts, ${localOrd.length} orders.`
       );
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        setQuotaNotice(
+          'Free daily database quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+        );
+      } else {
+        setSyncError('Failed to upload device data. Check your connection and try again.');
+        setSyncState('error');
+      }
     } finally {
       setSeedingCloud(false);
+    }
+  };
+
+  const handleSyncNow = async () => {
+    if (!activeUid) return;
+    setRefreshingCloud(true);
+    setSyncError(null);
+    try {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      // First flush any unsaved local edits so they appear on all devices
+      await flushPendingCloudSaves(activeUid);
+      if (
+        dirtyUnitsRef.current ||
+        dirtyInventoryRef.current ||
+        dirtyMountingRef.current ||
+        dirtyOrdersRef.current
+      ) {
+        return;
+      }
+
+      // Pull fresh server snapshots for all 4 collections
+      const [srvUnits, srvInv, srvMnt, srvOrd] = await Promise.all([
+        fetchCollectionFromServer<FleetUnit>(activeUid, 'units', UNITS_LIMIT),
+        fetchCollectionFromServer<NewTyreReceiptRow>(
+          activeUid,
+          'inventory',
+          REPORT_LIMIT
+        ),
+        fetchCollectionFromServer<MountingLogRow>(
+          activeUid,
+          'mounting',
+          REPORT_LIMIT
+        ),
+        fetchCollectionFromServer<OrderReceiptRow>(
+          activeUid,
+          'orders',
+          REPORT_LIMIT
+        ),
+      ]);
+
+      const nextUnits = sortUnits(srvUnits);
+      const nextInv = sortBySrNo(srvInv);
+      const nextMnt = sortBySrNo(srvMnt);
+      const nextOrd = sortOrders(srvOrd);
+
+      syncedUnitsRef.current = buildJsonMap(nextUnits, sanitizeFleetUnitPayload);
+      syncedInventoryRef.current = buildJsonMap(nextInv, sanitizeInventoryPayload);
+      syncedMountingRef.current = buildJsonMap(nextMnt, sanitizeMountingPayload);
+      syncedOrdersRef.current = buildJsonMap(nextOrd, sanitizeOrderReceiptPayload);
+
+      setUnits(nextUnits);
+      setInventoryRows(nextInv);
+      setMountingRows(nextMnt);
+      setOrderReceiptRows(nextOrd);
+      setLastSyncedAt(new Date());
+      setSyncState('live');
+      setQuotaNotice(null);
+      showNotice(
+        `Synced live from server: ${nextUnits.length} units · ${nextInv.length} receipts · ${nextMnt.length} mounts · ${nextOrd.length} orders.`
+      );
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        setQuotaNotice(
+          'Free daily database read quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+        );
+      } else {
+        setSyncError('Could not reach cloud server. Please check your internet connection.');
+      }
+      setSyncState('error');
+    } finally {
+      setRefreshingCloud(false);
     }
   };
 
@@ -1419,152 +1853,106 @@ export default function App() {
     <div className="min-h-screen bg-[#F5F3FE] text-slate-900">
       {/* Screen UI (hidden when printing) */}
       <div className="no-print w-full flex flex-col md:flex-row min-h-screen md:h-screen md:overflow-hidden px-3 sm:px-4 py-3 gap-4">
-        {/* Left Vertical Icon Rail */}
-        <aside
-          aria-label="Primary navigation"
-          className="flex md:flex-col items-center md:justify-start gap-4 md:w-[76px] shrink-0"
-        >
-          <div className="w-full flex md:flex-col items-center gap-3.5 overflow-x-auto md:overflow-visible py-1">
-            {/* Tile 1: Register Matrix */}
-            <button
-              type="button"
-              onClick={() => {
+        {/* Left Interlocking Puzzle Navigation Rail */}
+        <PuzzleNavRail
+          items={[
+            {
+              id: 'register',
+              label: 'REGISTER',
+              title: 'Fleet Tyre Register Matrix',
+              active: isMatrixAllActive,
+              icon: NavIcons.register,
+              onClick: () => {
                 setViewMode('matrix');
                 setPrintMode('matrix');
                 setAlertFilter('all');
-              }}
-              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
-                isMatrixAllActive
-                  ? 'glass-purple text-white border-[#A394E4]/70'
-                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
-              }`}
-            >
-              <TableProperties className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase">
-                REGISTER
-              </span>
-            </button>
-
-            {/* Tile 2: Tyre Inspection Schematic */}
-            <button
-              type="button"
-              onClick={() => {
+              },
+            },
+            {
+              id: 'inspect',
+              label: 'INSPECT',
+              title: 'Tyre Inspection Schematic',
+              active: viewMode === 'inspection',
+              icon: NavIcons.inspect,
+              onClick: () => {
                 setViewMode('inspection');
                 setPrintMode('unit');
-              }}
-              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
-                viewMode === 'inspection'
-                  ? 'glass-purple text-white border-[#A394E4]/70'
-                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
-              }`}
-            >
-              <Gauge className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase">
-                INSPECT
-              </span>
-            </button>
-
-            {/* Tile 3: Critical Alerts Filter */}
-            <button
-              type="button"
-              onClick={() => {
+              },
+            },
+            {
+              id: 'alerts',
+              label: 'ALERTS',
+              title: 'Filter Critical Alerts',
+              active: isAlertsActive,
+              icon: NavIcons.alerts,
+              onClick: () => {
                 setViewMode('matrix');
                 setPrintMode('matrix');
                 setAlertFilter(alertFilter === 'red' ? 'all' : 'red');
-              }}
-              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
-                isAlertsActive
-                  ? 'glass-purple text-white border-[#A394E4]/70'
-                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
-              }`}
-            >
-              <AlertTriangle className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase">
-                ALERTS
-              </span>
-            </button>
-
-            {/* Tile 4: New Tyre Receipt (Report A) */}
-            <button
-              type="button"
-              onClick={() => {
+              },
+            },
+            {
+              id: 'receipt',
+              label: 'RECEIPT',
+              title: 'New Tyre Receipt (Inventory Input A Report)',
+              active: viewMode === 'inventory',
+              icon: NavIcons.receipt,
+              onClick: () => {
                 setViewMode('inventory');
                 setPrintMode('inventory');
-              }}
-              title="New Tyre Receipt (Inventory Input A Report)"
-              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
-                viewMode === 'inventory'
-                  ? 'glass-purple text-white border-[#A394E4]/70'
-                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
-              }`}
-            >
-              <PackagePlus className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase">
-                RECEIPT
-              </span>
-            </button>
-
-            {/* Tile 5: Mounting & Demounting (Report B) */}
-            <button
-              type="button"
-              onClick={() => {
+              },
+            },
+            {
+              id: 'mount',
+              label: 'MOUNT',
+              title: 'Tyre Mounting & Demounting B Report',
+              active: viewMode === 'mounting',
+              icon: NavIcons.mount,
+              onClick: () => {
                 setViewMode('mounting');
                 setPrintMode('mounting');
-              }}
-              title="Tyre Mounting & Demounting B Report"
-              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
-                viewMode === 'mounting'
-                  ? 'glass-purple text-white border-[#A394E4]/70'
-                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
-              }`}
-            >
-              <ArrowLeftRight className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase">
-                MOUNT
-              </span>
-            </button>
-
-            {/* Tile 6: New Tyre Order Receipt */}
-            <button
-              type="button"
-              onClick={() => {
+              },
+            },
+            {
+              id: 'order',
+              label: 'ORDER',
+              title: 'New Tyre Order Receipt Table',
+              active: viewMode === 'orderReceipt',
+              icon: NavIcons.order,
+              onClick: () => {
                 setViewMode('orderReceipt');
                 setPrintMode('orderReceipt');
-              }}
-              title="New Tyre Order Receipt Table"
-              className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
-                viewMode === 'orderReceipt'
-                  ? 'glass-purple text-white border-[#A394E4]/70'
-                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
-              }`}
-            >
-              <ClipboardList className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase">
-                ORDER
-              </span>
-            </button>
-
-            {/* Tile 7: Export CSV */}
-            <button
-              type="button"
-              onClick={() => exportFleetToCSV(units)}
-              title="Export full fleet register to CSV"
-              className="w-[68px] h-[68px] rounded-[18px] glass-nav-tile text-slate-800 border hover:text-[#38269C] hover:-translate-y-0.5 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0"
-            >
-              <Download className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase">
-                EXPORT
-              </span>
-            </button>
-          </div>
-        </aside>
+              },
+            },
+            {
+              id: 'export',
+              label: 'EXPORT',
+              title: 'Export full fleet register to CSV',
+              active: false,
+              icon: NavIcons.export,
+              onClick: () => exportFleetToCSV(units),
+            },
+          ]}
+        />
 
         {/* Main Content Viewport */}
-        <main className="flex-1 min-w-0 flex flex-col md:min-h-0 md:overflow-y-auto pb-1">
+        <main className="flex-1 min-w-0 flex flex-col md:min-h-0 md:overflow-hidden">
           <HeaderBanner />
+          <div className="flex-1 min-w-0 flex flex-col md:min-h-0 md:overflow-y-auto pb-1">
           <AccountBar
             user={user}
-            saving={cloudSaving}
+            syncState={syncState}
+            lastSyncedAt={lastSyncedAt}
+            syncError={syncError}
+            counts={{
+              units: units.length,
+              inventory: inventoryRows.length,
+              mounting: mountingRows.length,
+              orders: orderReceiptRows.length,
+            }}
+            recentEvents={recentEvents}
+            refreshing={refreshingCloud}
+            onSyncNow={handleSyncNow}
             onSignOut={handleSignOut}
             onSignIn={() => setOfflineMode(false)}
           />
@@ -1726,6 +2114,7 @@ export default function App() {
               }
             />
           )}
+          </div>
         </main>
       </div>
 
