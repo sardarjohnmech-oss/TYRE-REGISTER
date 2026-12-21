@@ -277,7 +277,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
           if (!isEditing) startEdit(row, field);
         }}
         title="Click to edit inline"
-        className={`border-b border-b-slate-200 border-r border-slate-200 px-2.5 py-2 text-center cursor-text hover:bg-[#F7FAE0] transition-colors ${
+        className={`border-b border-b-slate-200 border-r border-slate-200 px-2.5 py-2 text-center cursor-text hover:bg-[#F0EEFE] transition-colors ${
           opts?.mono ? 'font-mono' : ''
         } ${opts?.className ?? ''}`}
       >
@@ -292,7 +292,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
               if (e.key === 'Enter') commitEdit();
               if (e.key === 'Escape') cancelEdit();
             }}
-            className={`w-full min-w-[70px] px-1.5 py-0.5 text-center text-xs bg-white border border-[#b5c60f] rounded outline-none ${
+            className={`w-full min-w-[70px] px-1.5 py-0.5 text-center text-xs bg-white border border-[#5742C6] rounded outline-none ${
               opts?.mono ? 'font-mono' : ''
             }`}
           />
@@ -310,7 +310,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
       {/* Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="soft-pill inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900">
-          <PackagePlus className="w-3.5 h-3.5 text-[#667A00]" />
+          <PackagePlus className="w-3.5 h-3.5 text-[#38269C]" />
           <span>New Tyre Receipt · Inventory Input &ldquo;A&rdquo; Report</span>
         </div>
         <div className="text-xs text-slate-500 font-medium hidden sm:flex items-center gap-2">
@@ -323,11 +323,11 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
       {/* Top Summary Row matching app card aesthetic */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 soft-card p-5 flex items-center gap-5">
-          <div className="w-20 h-20 rounded-[18px] bg-gradient-to-br from-[#E7F53D] to-[#C6D818] border border-[#bfd115] shadow-[0_10px_22px_-8px_rgba(148,168,14,0.45)] flex flex-col items-center justify-center shrink-0">
-            <span className="text-2xl font-black text-slate-950 tabular-nums leading-none">
+          <div className="w-20 h-20 rounded-[18px] glass-purple border border-[#A394E4]/70 flex flex-col items-center justify-center shrink-0">
+            <span className="text-2xl font-black text-white drop-shadow-[0_1px_2px_rgba(29,16,104,0.45)] tabular-nums leading-none">
               {rows.length}
             </span>
-            <span className="text-[9px] font-extrabold tracking-wider text-slate-900 uppercase mt-1">
+            <span className="text-[9px] font-extrabold tracking-wider text-white/95 drop-shadow-[0_1px_2px_rgba(29,16,104,0.45)] uppercase mt-1">
               RECEIPTS
             </span>
           </div>
@@ -337,7 +337,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
               <h2 className="text-sm font-bold text-slate-900">
                 Inventory Input &ldquo;A&rdquo; Breakdown
               </h2>
-              <span className="text-[11px] font-semibold text-[#5F7200] bg-[#F2F6D5] border border-[#dce87a] px-2.5 py-0.5 rounded-full">
+              <span className="text-[11px] font-semibold text-[#2C1C80] bg-[#EAE6FC] border border-[#C6BDF5] px-2.5 py-0.5 rounded-full">
                 {uniqueSizesCount} Tyre Sizes
               </span>
             </div>
@@ -353,8 +353,8 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                   }
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
                     manufacturerFilter === brand
-                      ? 'bg-[#E7F53D] text-slate-950 border-[#b5c60f]'
-                      : 'bg-[#F8FAEC] text-slate-700 border-[#e2e8be] hover:bg-[#F2F6D5]'
+                      ? 'bg-[#5742C6] text-white border-[#5742C6]'
+                      : 'bg-[#F3F1FE] text-slate-700 border-[#D9D3F9] hover:bg-[#EAE6FC]'
                   }`}
                 >
                   <span>{brand}</span>
@@ -377,7 +377,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                 value={manufacturerFilter}
                 onChange={(e) => setManufacturerFilter(e.target.value)}
                 aria-label="Filter receipts by manufacturer"
-                className="appearance-none bg-[#F2F6D5] hover:bg-[#E7F53D] text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#dce87a]"
+                className="appearance-none bg-[#EAE6FC] hover:bg-[#5742C6] hover:text-white text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#C6BDF5]"
               >
                 {manufacturers.map((m) => (
                   <option key={m} value={m}>
@@ -403,27 +403,27 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search punch #, size, DOT, brand..."
-            className="w-full soft-pill pl-4 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E7F53D]"
+            className="w-full soft-pill pl-4 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5742C6]"
           />
-          <Search className="w-4 h-4 text-[#738A00] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#31208D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => setShowImportModal(true)}
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-[#667A00]" />
+            <Upload className="w-3.5 h-3.5 text-[#38269C]" />
             Import
           </button>
 
           <button
             type="button"
             onClick={() => exportReceiptsToCsv(filteredRows)}
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#667A00]" />
+            <Download className="w-3.5 h-3.5 text-[#38269C]" />
             Export CSV
           </button>
 
@@ -435,7 +435,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
               setAddError('');
               setShowAddModal(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 bg-[#E7F53D] border border-[#cfe022] shadow-[0_8px_18px_-6px_rgba(148,168,14,0.5)] hover:bg-[#d8e829] rounded-full cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white glass-purple border border-[#A394E4]/70 rounded-full cursor-pointer transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Receipt
@@ -465,7 +465,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
 
       {/* Rounded White Table matching Register App Color System */}
       <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
-        <div className="px-4 py-2.5 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-2.5 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between gap-2 shrink-0">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
             New Tyre Receipt (Inventory Input &ldquo;A&rdquo; Report)
           </h3>
@@ -477,7 +477,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
         <TableScrollShell>
           <table className="w-full border-collapse text-xs text-slate-800">
             <thead className="sticky top-0 z-20">
-              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+              <tr className="glass-purple-head text-white border-b border-[#3D29A6]/60">
                 <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[60px]">
                   Sr No
                 </th>
@@ -536,7 +536,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                 filteredRows.map((row) => (
                   <tr
                     key={row.id}
-                    className="bg-white hover:bg-[#FCFDEA] transition-colors"
+                    className="bg-white hover:bg-[#F9F8FF] transition-colors"
                   >
                     <td className="border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center font-mono font-bold text-slate-900 tabular-nums">
                       {row.srNo}
@@ -594,7 +594,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                           className={`border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center cursor-text whitespace-nowrap transition-colors ${
                             showRed
                               ? 'bg-red-100 ring-2 ring-inset ring-red-400'
-                              : 'hover:bg-[#F7FAE0]'
+                              : 'hover:bg-[#F0EEFE]'
                           }`}
                         >
                           {isEditingPunch ? (
@@ -611,7 +611,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                               className={`w-full min-w-[82px] px-1.5 py-0.5 text-center text-xs font-mono rounded outline-none border ${
                                 isLiveDup
                                   ? 'bg-red-100 border-red-500 text-red-900 font-bold'
-                                  : 'bg-white border-[#b5c60f]'
+                                  : 'bg-white border-[#5742C6]'
                               }`}
                             />
                           ) : (
@@ -619,7 +619,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                               className={`font-mono text-[11px] font-extrabold px-2 py-0.5 rounded-md inline-block ${
                                 isInvalid
                                   ? 'bg-red-200/80 text-red-900'
-                                  : 'text-slate-950 bg-[#E7F53D]/45'
+                                  : 'text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5]'
                               }`}
                             >
                               {row.stsPunchNo || '—'}
@@ -689,12 +689,12 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#DCD6FA] rounded-2xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
-            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between shrink-0">
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Add New Tyre Receipt
@@ -736,7 +736,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, branchPlant: e.target.value })
                     }
                     placeholder="PLS00015"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -750,7 +750,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                     onChange={(e) =>
                       setNewDraft({ ...newDraft, receiptDate: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -765,7 +765,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, stsPunchNo: e.target.value })
                     }
                     placeholder="STS262502"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
 
@@ -780,7 +780,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, partNo: e.target.value })
                     }
                     placeholder="295/80R22.5"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -794,7 +794,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, tyreSize: e.target.value })
                     }
                     placeholder="295/80R22.5"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -808,7 +808,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, dot: e.target.value })
                     }
                     placeholder="2426"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
 
@@ -823,7 +823,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, manufacturer: e.target.value })
                     }
                     placeholder="BRIDGESTONE"
-                    className="w-full px-3 py-2 text-xs uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -837,7 +837,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, tyrePattern: e.target.value })
                     }
                     placeholder="M840"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -851,7 +851,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, mfgSerialNo: e.target.value })
                     }
                     placeholder="Optional"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
 
@@ -866,7 +866,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, unitCost: e.target.value })
                     }
                     placeholder="e.g. 950"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -883,7 +883,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       })
                     }
                     placeholder="e.g. 16 | 16"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -897,13 +897,13 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, remarks: e.target.value })
                     }
                     placeholder="Optional notes"
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
               </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#e7ecc4] bg-[#FBFDF1] shrink-0">
+              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#DCD6FA] bg-[#F8F7FF] shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
@@ -913,7 +913,7 @@ export const InventoryReceiptReport: React.FC<InventoryReceiptReportProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#5742C6] border border-[#422EB4] rounded-lg hover:bg-[#4A35BC] cursor-pointer"
                 >
                   Save Receipt
                 </button>

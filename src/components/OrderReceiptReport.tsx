@@ -478,7 +478,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
           if (!isEditing) startEdit(row, field);
         }}
         title="Click to edit inline"
-        className={`border-b border-b-slate-200 border-r border-slate-200 px-3 py-2 text-center cursor-text hover:bg-[#F7FAE0] transition-colors whitespace-nowrap ${
+        className={`border-b border-b-slate-200 border-r border-slate-200 px-3 py-2 text-center cursor-text hover:bg-[#F0EEFE] transition-colors whitespace-nowrap ${
           opts?.mono ? 'font-mono' : ''
         } ${opts?.className ?? ''}`}
       >
@@ -493,7 +493,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
               if (e.key === 'Enter') commitEdit();
               if (e.key === 'Escape') cancelEdit();
             }}
-            className={`w-full min-w-[78px] px-1.5 py-0.5 text-center text-xs bg-white border border-[#b5c60f] rounded outline-none ${
+            className={`w-full min-w-[78px] px-1.5 py-0.5 text-center text-xs bg-white border border-[#5742C6] rounded outline-none ${
               opts?.mono ? 'font-mono' : ''
             }`}
           />
@@ -511,7 +511,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
       {/* Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="soft-pill inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900">
-          <ClipboardList className="w-3.5 h-3.5 text-[#667A00]" />
+          <ClipboardList className="w-3.5 h-3.5 text-[#38269C]" />
           <span>New Tyre Order Receipt</span>
         </div>
         <div className="text-xs text-slate-500 font-medium hidden sm:flex items-center gap-2">
@@ -524,11 +524,11 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
       {/* Summary Row matching app aesthetic */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 soft-card p-5 flex items-center gap-5">
-          <div className="w-20 h-20 rounded-[18px] bg-gradient-to-br from-[#E7F53D] to-[#C6D818] border border-[#bfd115] shadow-[0_10px_22px_-8px_rgba(148,168,14,0.45)] flex flex-col items-center justify-center shrink-0">
-            <span className="text-2xl font-black text-slate-950 tabular-nums leading-none">
+          <div className="w-20 h-20 rounded-[18px] glass-purple border border-[#A394E4]/70 flex flex-col items-center justify-center shrink-0">
+            <span className="text-2xl font-black text-white drop-shadow-[0_1px_2px_rgba(29,16,104,0.45)] tabular-nums leading-none">
               {rows.length}
             </span>
-            <span className="text-[9px] font-extrabold tracking-wider text-slate-900 uppercase mt-1">
+            <span className="text-[9px] font-extrabold tracking-wider text-white/95 drop-shadow-[0_1px_2px_rgba(29,16,104,0.45)] uppercase mt-1">
               ORDERS
             </span>
           </div>
@@ -539,7 +539,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                 Order Receipt Breakdown
               </h2>
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] font-semibold text-[#5F7200] bg-[#F2F6D5] border border-[#dce87a] px-2.5 py-0.5 rounded-full">
+                <span className="text-[11px] font-semibold text-[#2C1C80] bg-[#EAE6FC] border border-[#C6BDF5] px-2.5 py-0.5 rounded-full">
                   {uniqueOpCount} OP Nos
                 </span>
                 <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-0.5 rounded-full">
@@ -563,8 +563,8 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                   }
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border transition-colors cursor-pointer ${
                     makeFilter === make
-                      ? 'bg-[#E7F53D] text-slate-950 border-[#b5c60f]'
-                      : 'bg-[#F8FAEC] text-slate-700 border-[#e2e8be] hover:bg-[#F2F6D5]'
+                      ? 'bg-[#5742C6] text-white border-[#5742C6]'
+                      : 'bg-[#F3F1FE] text-slate-700 border-[#D9D3F9] hover:bg-[#EAE6FC]'
                   }`}
                 >
                   <span>{make}</span>
@@ -588,7 +588,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                   value={makeFilter}
                   onChange={(e) => setMakeFilter(e.target.value)}
                   aria-label="Filter order receipts by make"
-                  className="appearance-none bg-[#F2F6D5] hover:bg-[#E7F53D] text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#dce87a]"
+                  className="appearance-none bg-[#EAE6FC] hover:bg-[#5742C6] hover:text-white text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#C6BDF5]"
                 >
                   {makes.map((m) => (
                     <option key={m} value={m}>
@@ -604,7 +604,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                   value={fleetFilter}
                   onChange={(e) => setFleetFilter(e.target.value)}
                   aria-label="Filter order receipts by OP fleet"
-                  className="appearance-none bg-[#F2F6D5] hover:bg-[#E7F53D] text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#dce87a]"
+                  className="appearance-none bg-[#EAE6FC] hover:bg-[#5742C6] hover:text-white text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#C6BDF5]"
                 >
                   {fleets.map((f) => (
                     <option key={f} value={f}>
@@ -632,9 +632,9 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search punch #, OP #, fleet, size..."
-            className="w-full soft-pill pl-4 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E7F53D]"
+            className="w-full soft-pill pl-4 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5742C6]"
           />
-          <Search className="w-4 h-4 text-[#738A00] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#31208D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -646,18 +646,18 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
               setImportFileName('');
               setShowImportModal(true);
             }}
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-[#667A00]" />
+            <Upload className="w-3.5 h-3.5 text-[#38269C]" />
             Import
           </button>
 
           <button
             type="button"
             onClick={() => exportOrderReceiptsToCsv(filteredRows)}
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#667A00]" />
+            <Download className="w-3.5 h-3.5 text-[#38269C]" />
             Export CSV
           </button>
 
@@ -669,7 +669,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
               setAddError('');
               setShowAddModal(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 bg-[#E7F53D] border border-[#cfe022] shadow-[0_8px_18px_-6px_rgba(148,168,14,0.5)] hover:bg-[#d8e829] rounded-full cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white glass-purple border border-[#A394E4]/70 rounded-full cursor-pointer transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Order
@@ -699,7 +699,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
 
       {/* Main Full-Screen Table matching app color system */}
       <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
-        <div className="px-4 py-2.5 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-2.5 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between gap-2 shrink-0">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
             New Tyre Order Receipt Table
           </h3>
@@ -711,7 +711,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
         <TableScrollShell>
           <table className="w-full border-collapse text-xs text-slate-800">
             <thead className="sticky top-0 z-20">
-              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+              <tr className="glass-purple-head text-white border-b border-[#3D29A6]/60">
                 <th className="border-r border-slate-400/60 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide uppercase whitespace-nowrap min-w-[116px]">
                   Tyre Punch No
                 </th>
@@ -769,7 +769,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                     className={`transition-colors ${
                       isMounted
                         ? 'bg-emerald-100/80 hover:bg-emerald-100'
-                        : 'bg-white hover:bg-[#FCFDEA]'
+                        : 'bg-white hover:bg-[#F9F8FF]'
                     }`}
                   >
                     {/* Tyre Punch No pill cell */}
@@ -809,7 +809,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                               ? 'bg-red-100 ring-2 ring-inset ring-red-400'
                               : isMounted
                                 ? 'hover:bg-emerald-200/60'
-                                : 'hover:bg-[#F7FAE0]'
+                                : 'hover:bg-[#F0EEFE]'
                           }`}
                         >
                           {isEditingPunch ? (
@@ -826,7 +826,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                               className={`w-full min-w-[90px] px-1.5 py-0.5 text-center text-xs font-mono uppercase rounded outline-none border ${
                                 isLiveDup
                                   ? 'bg-red-100 border-red-500 text-red-900 font-bold'
-                                  : 'bg-white border-[#b5c60f]'
+                                  : 'bg-white border-[#5742C6]'
                               }`}
                             />
                           ) : (
@@ -836,7 +836,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                                   ? 'bg-red-200/80 text-red-900'
                                   : isMounted
                                     ? 'text-emerald-950 bg-emerald-200/80 border border-emerald-300'
-                                    : 'text-slate-950 bg-[#E7F53D]/45'
+                                    : 'text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5]'
                               }`}
                             >
                               {row.tyrePunchNo || '—'}
@@ -881,7 +881,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                         }
                       }}
                       title="Click to edit inline"
-                      className="border-b border-b-slate-200 border-r border-slate-200 px-3 py-2 text-center cursor-text hover:bg-[#F7FAE0] whitespace-nowrap"
+                      className="border-b border-b-slate-200 border-r border-slate-200 px-3 py-2 text-center cursor-text hover:bg-[#F0EEFE] whitespace-nowrap"
                     >
                       {editingCell?.id === row.id &&
                       editingCell.field === 'opFleet' ? (
@@ -895,10 +895,10 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                             if (e.key === 'Enter') commitEdit();
                             if (e.key === 'Escape') cancelEdit();
                           }}
-                          className="w-full min-w-[72px] px-1.5 py-0.5 text-center text-xs font-mono uppercase bg-white border border-[#b5c60f] rounded outline-none"
+                          className="w-full min-w-[72px] px-1.5 py-0.5 text-center text-xs font-mono uppercase bg-white border border-[#5742C6] rounded outline-none"
                         />
                       ) : row.opFleet ? (
-                        <span className="font-mono text-[11px] font-bold text-slate-900 bg-[#F2F6D5] border border-[#dce87a] px-2 py-0.5 rounded-md inline-block">
+                        <span className="font-mono text-[11px] font-bold text-slate-900 bg-[#EAE6FC] border border-[#C6BDF5] px-2 py-0.5 rounded-md inline-block">
                           {row.opFleet}
                         </span>
                       ) : (
@@ -945,12 +945,12 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#DCD6FA] rounded-2xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
-            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between shrink-0">
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Add New Tyre Order Receipt
@@ -993,7 +993,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, tyrePunchNo: e.target.value })
                     }
                     placeholder="STS261574"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -1008,7 +1008,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, tyreSize: e.target.value })
                     }
                     placeholder="225/70R17"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -1022,7 +1022,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                     onChange={(e) =>
                       setNewDraft({ ...newDraft, purchaseDate: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
 
@@ -1041,7 +1041,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       })
                     }
                     placeholder="PLS00015"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -1056,7 +1056,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, opNo: e.target.value })
                     }
                     placeholder="26005379"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -1071,7 +1071,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, opFleet: e.target.value })
                     }
                     placeholder="VP-509"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
 
@@ -1086,7 +1086,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, make: e.target.value })
                     }
                     placeholder="BRIDGESTONE"
-                    className="w-full px-3 py-2 text-xs uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -1100,7 +1100,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, pattern: e.target.value })
                     }
                     placeholder="D697"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -1114,13 +1114,13 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                       setNewDraft({ ...newDraft, dotCode: e.target.value })
                     }
                     placeholder="826"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
               </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#e7ecc4] bg-[#FBFDF1] shrink-0">
+              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#DCD6FA] bg-[#F8F7FF] shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
@@ -1130,7 +1130,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#5742C6] border border-[#422EB4] rounded-lg hover:bg-[#4A35BC] cursor-pointer"
                 >
                   Save Order
                 </button>
@@ -1147,12 +1147,12 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
           onClick={() => setShowImportModal(false)}
         >
           <div
-            className="w-full max-w-lg max-h-[90dvh] flex flex-col bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-lg max-h-[90dvh] flex flex-col bg-white border border-[#DCD6FA] rounded-2xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
-            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between shrink-0">
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Import Order Receipts
@@ -1171,8 +1171,8 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
             </div>
 
             <div className="p-4 sm:p-6 space-y-4 overflow-y-auto matrix-scroll flex-1 min-h-0">
-              <div className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-[#d7e29a] bg-[#FAFCEB] rounded-2xl p-6 text-center">
-                <Upload className="w-6 h-6 text-[#667A00]" />
+              <div className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-[#D0C8F7] bg-[#F6F4FE] rounded-2xl p-6 text-center">
+                <Upload className="w-6 h-6 text-[#38269C]" />
                 <p className="text-xs font-semibold text-slate-700">
                   {importFileName || 'Select an Excel or CSV file'}
                 </p>
@@ -1181,7 +1181,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                   type="file"
                   accept=".xlsx,.xls,.csv"
                   onChange={handleFileChange}
-                  className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-[#E7F53D] file:text-slate-950 hover:file:bg-[#d8e829] cursor-pointer"
+                  className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-[#5742C6] file:text-white hover:file:bg-[#4A35BC] cursor-pointer"
                 />
               </div>
 
@@ -1222,7 +1222,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
 
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#e7ecc4] bg-[#FBFDF1] shrink-0">
+            <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#DCD6FA] bg-[#F8F7FF] shrink-0">
               <button
                 type="button"
                 onClick={() => setShowImportModal(false)}
@@ -1234,7 +1234,7 @@ export const OrderReceiptReport: React.FC<OrderReceiptReportProps> = ({
                 type="button"
                 disabled={parsedImportRows.length === 0}
                 onClick={handleConfirmImport}
-                className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="px-4 py-2 text-xs font-bold text-white bg-[#5742C6] border border-[#422EB4] rounded-lg hover:bg-[#4A35BC] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
                 Import Rows
               </button>

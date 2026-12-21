@@ -195,16 +195,16 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-4xl bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[92vh]"
+        className="w-full max-w-4xl bg-white border border-[#DCD6FA] rounded-2xl shadow-xl overflow-hidden flex flex-col max-h-[92vh]"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-4 shrink-0">
+        <div className="px-6 py-4 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between gap-4 shrink-0">
           <div>
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <FileSpreadsheet className="w-4 h-4 text-[#667A00]" />
+              <FileSpreadsheet className="w-4 h-4 text-[#38269C]" />
               Import Excel / CSV (Report &ldquo;A&rdquo; &amp; &ldquo;B&rdquo;)
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -229,7 +229,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
         <div className="p-6 space-y-4 overflow-y-auto matrix-scroll">
           {/* Source Switcher + Template Button */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-1 p-1 bg-[#F2F5DE] rounded-full">
+            <div className="inline-flex items-center gap-1 p-1 bg-[#EFEDFD] rounded-full">
               <button
                 type="button"
                 onClick={() => {
@@ -238,7 +238,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                 }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                   sourceTab === 'file'
-                    ? 'bg-[#E7F53D] text-slate-950 shadow-xs'
+                    ? 'bg-[#5742C6] text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
@@ -253,7 +253,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                 }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-full transition-colors cursor-pointer ${
                   sourceTab === 'paste'
-                    ? 'bg-[#E7F53D] text-slate-950 shadow-xs'
+                    ? 'bg-[#5742C6] text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-950'
                 }`}
               >
@@ -265,7 +265,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
             <button
               type="button"
               onClick={downloadCombinedTemplate}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-[#5F7200] bg-[#F6F9DF] border border-[#dce87a] hover:bg-[#E7F53D] hover:text-slate-950 rounded-full transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold text-[#2C1C80] bg-[#EEEBFD] border border-[#C6BDF5] hover:bg-[#5742C6] hover:text-white rounded-full transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
               Download Dual-Sheet Template (.xlsx)
@@ -289,8 +289,8 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
               onClick={() => fileInputRef.current?.click()}
               className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-colors ${
                 isDragging
-                  ? 'border-[#9EB500] bg-[#F8FCE0]'
-                  : 'border-[#d7e29a] bg-[#FCFDF5] hover:border-[#b5c60f] hover:bg-[#F7FAE0]'
+                  ? 'border-[#4531B2] bg-[#F0EEFE]'
+                  : 'border-[#D0C8F7] bg-[#FBFAFF] hover:border-[#5742C6] hover:bg-[#F0EEFE]'
               }`}
             >
               <input
@@ -304,7 +304,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                   e.target.value = '';
                 }}
               />
-              <div className="w-11 h-11 rounded-2xl bg-[#E7F53D] text-slate-950 flex items-center justify-center mx-auto mb-2.5 shadow-xs">
+              <div className="w-11 h-11 rounded-2xl glass-purple text-white flex items-center justify-center mx-auto mb-2.5 border border-[#A394E4]/70">
                 <Upload className="w-5 h-5" />
               </div>
               <p className="text-xs font-bold text-slate-900">
@@ -327,13 +327,13 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                 value={pasteText}
                 onChange={(e) => setPasteText(e.target.value)}
                 placeholder={`Copy rows for ${activeReport === 'inventory' ? 'New Tyre Receipt ("A")' : 'Tyre Mounting & Demounting ("B")'} directly from Excel and paste here...`}
-                className="w-full px-3 py-2.5 text-xs font-mono border border-slate-300 rounded-xl bg-[#FCFDF5] focus:bg-white focus:outline-none focus:border-[#b5c60f] resize-y"
+                className="w-full px-3 py-2.5 text-xs font-mono border border-slate-300 rounded-xl bg-[#FBFAFF] focus:bg-white focus:outline-none focus:border-[#5742C6] resize-y"
               />
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={handleParsePaste}
-                  className="px-4 py-1.5 text-xs font-bold text-slate-950 bg-[#F2F6D5] border border-[#dce87a] hover:bg-[#E7F53D] rounded-full cursor-pointer"
+                  className="px-4 py-1.5 text-xs font-bold text-slate-950 bg-[#EAE6FC] border border-[#C6BDF5] hover:bg-[#5742C6] hover:text-white rounded-full cursor-pointer"
                 >
                   Preview Pasted Rows
                 </button>
@@ -361,8 +361,8 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                       onClick={() => setPreviewTab('inventory')}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                         previewTab === 'inventory'
-                          ? 'bg-[#E7F53D] text-slate-950 border-[#b5c60f]'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-[#F7FAE0]'
+                          ? 'bg-[#5742C6] text-white border-[#5742C6]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-[#F0EEFE]'
                       }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
@@ -383,8 +383,8 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                       onClick={() => setPreviewTab('mounting')}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                         previewTab === 'mounting'
-                          ? 'bg-[#E7F53D] text-slate-950 border-[#b5c60f]'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-[#F7FAE0]'
+                          ? 'bg-[#5742C6] text-white border-[#5742C6]'
+                          : 'bg-white text-slate-700 border-slate-200 hover:bg-[#F0EEFE]'
                       }`}
                     >
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-700" />
@@ -403,7 +403,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                       name="import-mode"
                       checked={importMode === 'append'}
                       onChange={() => setImportMode('append')}
-                      className="accent-[#8DA100]"
+                      className="accent-[#3B28A2]"
                     />
                     Append ({existingInventoryCount}A / {existingMountingCount}B)
                   </label>
@@ -452,7 +452,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
               </div>
 
               {/* Preview Table */}
-              <div className="border border-[#e7ecc4] rounded-xl overflow-auto max-h-52 matrix-scroll">
+              <div className="border border-[#DCD6FA] rounded-xl overflow-auto max-h-52 matrix-scroll">
                 {previewTab === 'inventory' ? (
                   uniqueInvRows.length === 0 ? (
                     <div className="p-6 text-center text-xs font-semibold text-amber-800 bg-amber-50/60">
@@ -461,7 +461,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                     </div>
                   ) : (
                     <table className="w-full border-collapse text-[11px]">
-                      <thead className="sticky top-0 bg-[#E7F53D] text-slate-950">
+                      <thead className="sticky top-0 glass-purple-head text-white">
                         <tr>
                           <th className="border-r border-slate-400/40 px-2 py-1.5 text-center font-extrabold">
                             #
@@ -500,7 +500,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
                   )
                 ) : (
                   <table className="w-full border-collapse text-[11px]">
-                    <thead className="sticky top-0 bg-[#E7F53D] text-slate-950">
+                    <thead className="sticky top-0 glass-purple-head text-white">
                       <tr>
                         <th className="border-r border-slate-400/40 px-2 py-1.5 text-center font-extrabold">
                           #
@@ -547,7 +547,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="px-6 py-3.5 bg-[#FBFDF1] border-t border-[#e7ecc4] flex items-center justify-end gap-2.5 shrink-0">
+        <div className="px-6 py-3.5 bg-[#F8F7FF] border-t border-[#DCD6FA] flex items-center justify-end gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onClose}
@@ -559,7 +559,7 @@ export const ImportReportModal: React.FC<ImportReportModalProps> = ({
             type="button"
             disabled={!canConfirmImport}
             onClick={handleConfirm}
-            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] hover:bg-[#d8e829] disabled:opacity-45 disabled:cursor-not-allowed rounded-full cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-bold text-white glass-purple border border-[#A394E4]/70 disabled:opacity-45 disabled:cursor-not-allowed rounded-full cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5" />
             {confirmLabel}

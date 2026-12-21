@@ -272,7 +272,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                 className={`w-full px-3 py-2 text-sm font-mono uppercase border rounded-lg focus:outline-none focus:ring-2 ${
                   duplicateMatch
                     ? 'bg-red-100 border-red-500 text-red-900 font-bold focus:ring-red-300'
-                    : 'bg-white border-slate-300 text-slate-900 focus:border-[#b5c60f] focus:ring-[#E7F53D]/60'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-[#5742C6] focus:ring-[#5742C6]/60'
                 }`}
               />
               {duplicateMatch && (
@@ -302,7 +302,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                 value={tyreSize}
                 onChange={(e) => setTyreSize(e.target.value)}
                 placeholder="e.g. 315/80R22.5"
-                className="w-full px-3 py-2 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                className="w-full px-3 py-2 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60"
               />
             </div>
           </div>
@@ -327,7 +327,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                   onChange={(e) => setDepthOuterStr(e.target.value)}
                   placeholder="Outer"
                   aria-label="Outer tread depth (mm)"
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60"
                 />
                 <input
                   id="depth-inner-input"
@@ -339,7 +339,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                   onChange={(e) => setDepthInnerStr(e.target.value)}
                   placeholder="Inner"
                   aria-label="Inner tread depth (mm)"
-                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                  className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60"
                 />
               </div>
             </div>
@@ -359,7 +359,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                 value={pressureStr}
                 onChange={(e) => setPressureStr(e.target.value)}
                 placeholder="e.g. 120"
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60"
               />
             </div>
           </div>
@@ -386,7 +386,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                 className={`w-full px-3 py-2 text-sm font-mono tabular-nums border rounded-lg focus:outline-none ${
                   dotExpired
                     ? 'bg-red-50 border-red-400 text-red-700 font-bold focus:ring-2 focus:ring-red-200'
-                    : 'bg-white border-slate-300 text-slate-900 focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60'
+                    : 'bg-white border-slate-300 text-slate-900 focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60'
                 }`}
               />
               <p
@@ -417,7 +417,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
                     setCondition(e.target.value);
                   }
                 }}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60"
               >
                 {CONDITION_PRESETS.map((preset) => (
                   <option key={preset} value={preset}>
@@ -442,7 +442,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
               value={remark}
               onChange={(e) => setRemark(e.target.value)}
               placeholder="Workshop observation, rotation plan, or replacement note..."
-              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60 resize-none"
+              className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg text-slate-900 focus:outline-none focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60 resize-none"
             />
           </div>
 
@@ -495,7 +495,7 @@ export const TyreInspectModal: React.FC<TyreInspectModalProps> = ({
             <button
               type="submit"
               disabled={Boolean(duplicateMatch)}
-              className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-white glass-purple border border-[#A394E4]/70 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
             >
               Save Inspection
             </button>

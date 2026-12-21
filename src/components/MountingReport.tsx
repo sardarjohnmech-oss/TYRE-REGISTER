@@ -274,7 +274,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
           if (!isEditing) startEdit(row, field);
         }}
         title={opts?.title ?? 'Click to edit inline'}
-        className={`border-b border-b-slate-200 border-r border-slate-200 px-2.5 py-2 text-center cursor-text hover:bg-[#F7FAE0] transition-colors ${
+        className={`border-b border-b-slate-200 border-r border-slate-200 px-2.5 py-2 text-center cursor-text hover:bg-[#F0EEFE] transition-colors ${
           opts?.mono ? 'font-mono' : ''
         } ${opts?.className ?? ''}`}
       >
@@ -289,7 +289,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
               if (e.key === 'Enter') commitEdit();
               if (e.key === 'Escape') cancelEdit();
             }}
-            className={`w-full min-w-[66px] px-1.5 py-0.5 text-center text-xs bg-white border border-[#b5c60f] rounded outline-none ${
+            className={`w-full min-w-[66px] px-1.5 py-0.5 text-center text-xs bg-white border border-[#5742C6] rounded outline-none ${
               opts?.mono ? 'font-mono' : ''
             }`}
           />
@@ -311,7 +311,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
       {/* Breadcrumb Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="soft-pill inline-flex items-center gap-2 px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-900">
-          <ArrowLeftRight className="w-3.5 h-3.5 text-[#667A00]" />
+          <ArrowLeftRight className="w-3.5 h-3.5 text-[#38269C]" />
           <span>Tyre Mounting &amp; Demounting &ldquo;B&rdquo; Report</span>
         </div>
         <div className="text-xs text-slate-500 font-medium hidden sm:flex items-center gap-2">
@@ -324,11 +324,11 @@ export const MountingReport: React.FC<MountingReportProps> = ({
       {/* Top Summary Cards matching app style */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div className="lg:col-span-7 soft-card p-5 flex flex-wrap items-center gap-5">
-          <div className="w-20 h-20 rounded-[18px] bg-gradient-to-br from-[#E7F53D] to-[#C6D818] border border-[#bfd115] shadow-[0_10px_22px_-8px_rgba(148,168,14,0.45)] flex flex-col items-center justify-center shrink-0">
-            <span className="text-2xl font-black text-slate-950 tabular-nums leading-none">
+          <div className="w-20 h-20 rounded-[18px] glass-purple border border-[#A394E4]/70 flex flex-col items-center justify-center shrink-0">
+            <span className="text-2xl font-black text-white drop-shadow-[0_1px_2px_rgba(29,16,104,0.45)] tabular-nums leading-none">
               {rows.length}
             </span>
-            <span className="text-[9px] font-extrabold tracking-wider text-slate-900 uppercase mt-1">
+            <span className="text-[9px] font-extrabold tracking-wider text-white/95 drop-shadow-[0_1px_2px_rgba(29,16,104,0.45)] uppercase mt-1">
               TOTAL LOGS
             </span>
           </div>
@@ -344,7 +344,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
               className={`rounded-xl p-2.5 border transition-colors cursor-pointer ${
                 actionFilter === 'Mounting'
                   ? 'bg-emerald-50 border-emerald-300'
-                  : 'bg-[#F8FAEC] border-[#e2e8be] hover:bg-emerald-50/50'
+                  : 'bg-[#F3F1FE] border-[#D9D3F9] hover:bg-emerald-50/50'
               }`}
             >
               <div className="text-lg font-extrabold text-emerald-700 tabular-nums">
@@ -365,7 +365,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
               className={`rounded-xl p-2.5 border transition-colors cursor-pointer ${
                 actionFilter === 'Demounting'
                   ? 'bg-amber-50 border-amber-300'
-                  : 'bg-[#F8FAEC] border-[#e2e8be] hover:bg-amber-50/50'
+                  : 'bg-[#F3F1FE] border-[#D9D3F9] hover:bg-amber-50/50'
               }`}
             >
               <div className="text-lg font-extrabold text-amber-700 tabular-nums">
@@ -384,7 +384,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
               className={`rounded-xl p-2.5 border transition-colors cursor-pointer ${
                 actionFilter === 'SCRAP'
                   ? 'bg-red-50 border-red-300'
-                  : 'bg-[#F8FAEC] border-[#e2e8be] hover:bg-red-50/50'
+                  : 'bg-[#F3F1FE] border-[#D9D3F9] hover:bg-red-50/50'
               }`}
             >
               <div className="text-lg font-extrabold text-red-600 tabular-nums">
@@ -413,7 +413,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                   )
                 }
                 aria-label="Filter mounting logs"
-                className="appearance-none bg-[#F2F6D5] hover:bg-[#E7F53D] text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#dce87a]"
+                className="appearance-none bg-[#EAE6FC] hover:bg-[#5742C6] hover:text-white text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#C6BDF5]"
               >
                 <option value="ALL">ALL EVENTS</option>
                 <option value="Mounting">MOUNTING</option>
@@ -439,9 +439,9 @@ export const MountingReport: React.FC<MountingReportProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search fleet #, punch #, reason, DOT..."
-            className="w-full soft-pill pl-4 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E7F53D]"
+            className="w-full soft-pill pl-4 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5742C6]"
           />
-          <Search className="w-4 h-4 text-[#738A00] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-[#31208D] absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -449,27 +449,27 @@ export const MountingReport: React.FC<MountingReportProps> = ({
             type="button"
             onClick={onSyncAllToRegister}
             title="Sync all matched mounting & demounting rows into the Fleet Register"
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
           >
-            <RefreshCw className="w-3.5 h-3.5 text-[#667A00]" />
+            <RefreshCw className="w-3.5 h-3.5 text-[#38269C]" />
             Sync to Register
           </button>
 
           <button
             type="button"
             onClick={() => setShowImportModal(true)}
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-[#667A00]" />
+            <Upload className="w-3.5 h-3.5 text-[#38269C]" />
             Import
           </button>
 
           <button
             type="button"
             onClick={() => exportMountingToCsv(filteredRows)}
-            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] cursor-pointer"
+            className="soft-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#667A00]" />
+            <Download className="w-3.5 h-3.5 text-[#38269C]" />
             Export CSV
           </button>
 
@@ -478,7 +478,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
           <button
             type="button"
             onClick={() => setShowAddModal(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-slate-950 bg-[#E7F53D] border border-[#cfe022] shadow-[0_8px_18px_-6px_rgba(148,168,14,0.5)] hover:bg-[#d8e829] rounded-full cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white glass-purple border border-[#A394E4]/70 rounded-full cursor-pointer transition-all"
           >
             <Plus className="w-3.5 h-3.5" />
             Add Entry
@@ -488,7 +488,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
 
       {/* Rounded White Table matching Register App Color System */}
       <div className="soft-card overflow-clip flex flex-col flex-1 min-h-0">
-        <div className="px-4 py-2.5 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between gap-2 shrink-0">
+        <div className="px-4 py-2.5 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between gap-2 shrink-0">
           <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
             Tyre Mounting &amp; Demounting &ldquo;B&rdquo; Report
           </h3>
@@ -500,7 +500,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
         <TableScrollShell>
           <table className="w-full border-collapse text-xs text-slate-800">
             <thead className="sticky top-0 z-20">
-              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+              <tr className="glass-purple-head text-white border-b border-[#3D29A6]/60">
                 <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[60px]">
                   Sr No.
                 </th>
@@ -567,7 +567,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                   return (
                     <tr
                       key={row.id}
-                      className="bg-white hover:bg-[#FCFDEA] transition-colors"
+                      className="bg-white hover:bg-[#F9F8FF] transition-colors"
                     >
                       <td className="border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center font-mono font-bold text-slate-900 tabular-nums">
                         {row.srNo}
@@ -591,7 +591,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                           if (!isEditingFleet) startEdit(row, 'fleetNumber');
                         }}
                         title="Click to edit inline"
-                        className="border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center cursor-text hover:bg-[#F7FAE0] whitespace-nowrap"
+                        className="border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center cursor-text hover:bg-[#F0EEFE] whitespace-nowrap"
                       >
                         {isEditingFleet ? (
                           <input
@@ -604,10 +604,10 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                               if (e.key === 'Enter') commitEdit();
                               if (e.key === 'Escape') cancelEdit();
                             }}
-                            className="w-full min-w-[68px] px-1.5 py-0.5 text-center text-xs font-mono bg-white border border-[#b5c60f] rounded outline-none"
+                            className="w-full min-w-[68px] px-1.5 py-0.5 text-center text-xs font-mono bg-white border border-[#5742C6] rounded outline-none"
                           />
                         ) : (
-                          <span className="font-mono text-[11px] font-extrabold text-slate-950 bg-[#E7F53D]/55 px-2 py-0.5 rounded-md inline-block">
+                          <span className="font-mono text-[11px] font-extrabold text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5] px-2 py-0.5 rounded-md inline-block">
                             {row.fleetNumber || '—'}
                           </span>
                         )}
@@ -627,7 +627,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                           if (!isEditingAction) startEdit(row, 'actionType');
                         }}
                         title="Click to edit inline"
-                        className="border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center cursor-pointer hover:bg-[#F7FAE0] whitespace-nowrap"
+                        className="border-b border-b-slate-200 border-r border-slate-200 px-2 py-2 text-center cursor-pointer hover:bg-[#F0EEFE] whitespace-nowrap"
                       >
                         {isEditingAction ? (
                           <select
@@ -642,7 +642,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                               setEditingCell(null);
                             }}
                             onBlur={cancelEdit}
-                            className="w-full px-1.5 py-0.5 text-xs bg-white border border-[#b5c60f] rounded outline-none"
+                            className="w-full px-1.5 py-0.5 text-xs bg-white border border-[#5742C6] rounded outline-none"
                           >
                             <option value="Mounting">Mounting</option>
                             <option value="Demounting">Demounting</option>
@@ -683,7 +683,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                               setEditingCell(null);
                             }}
                             onBlur={cancelEdit}
-                            className="w-full px-1.5 py-0.5 text-xs bg-white border border-[#b5c60f] rounded outline-none"
+                            className="w-full px-1.5 py-0.5 text-xs bg-white border border-[#5742C6] rounded outline-none"
                           >
                             {REASON_OPTIONS.map((opt) => (
                               <option key={opt} value={opt}>
@@ -773,12 +773,12 @@ export const MountingReport: React.FC<MountingReportProps> = ({
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#e7ecc4] rounded-2xl shadow-xl overflow-hidden"
+            className="w-full max-w-2xl max-h-[90dvh] flex flex-col bg-white border border-[#DCD6FA] rounded-2xl shadow-xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
           >
-            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#FBFDF1] border-b border-[#e7ecc4] flex items-center justify-between shrink-0">
+            <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-[#F8F7FF] border-b border-[#DCD6FA] flex items-center justify-between shrink-0">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Add Mounting / Demounting Entry
@@ -813,7 +813,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                     onChange={(e) =>
                       setNewDraft({ ...newDraft, branchPlant: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -827,7 +827,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                     onChange={(e) =>
                       setNewDraft({ ...newDraft, date: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -843,7 +843,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                       setNewDraft({ ...newDraft, fleetNumber: e.target.value })
                     }
                     placeholder="VT-699"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                   <datalist id="mount-fleet-unit-options">
                     {fleetUnitNumbers.map((unitNo) => (
@@ -864,7 +864,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                       setNewDraft({ ...newDraft, stsPunchNo: e.target.value })
                     }
                     placeholder="STS261841"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -879,7 +879,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                         actionType: e.target.value as MountingActionType,
                       })
                     }
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   >
                     <option value="Demounting">Demounting</option>
                     <option value="Mounting">Mounting</option>
@@ -894,7 +894,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                     onChange={(e) =>
                       setNewDraft({ ...newDraft, reason: e.target.value })
                     }
-                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   >
                     {REASON_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
@@ -914,7 +914,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                     value={newOdometerStr}
                     onChange={(e) => setNewOdometerStr(e.target.value)}
                     placeholder="338393"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div>
@@ -932,7 +932,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                       })
                     }
                     placeholder="FLH / 1-L1 / SPARE"
-                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                   <datalist id="mount-fitment-position-options">
                     {[
@@ -972,7 +972,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                       })
                     }
                     placeholder="e.g. 3 | 3"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
 
@@ -987,7 +987,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                       setNewDraft({ ...newDraft, dot: e.target.value })
                     }
                     placeholder="1826"
-                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
                 <div className="sm:col-span-2">
@@ -1001,13 +1001,13 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                       setNewDraft({ ...newDraft, remarks: e.target.value })
                     }
                     placeholder="e.g. WARN OUT 16937861"
-                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                    className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                   />
                 </div>
               </div>
               </div>
 
-              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#e7ecc4] bg-[#FBFDF1] shrink-0">
+              <div className="flex items-center justify-end gap-2.5 px-4 sm:px-6 py-3 border-t border-[#DCD6FA] bg-[#F8F7FF] shrink-0">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
@@ -1017,7 +1017,7 @@ export const MountingReport: React.FC<MountingReportProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] cursor-pointer"
+                  className="px-4 py-2 text-xs font-bold text-white bg-[#5742C6] border border-[#422EB4] rounded-lg hover:bg-[#4A35BC] cursor-pointer"
                 >
                   Save Entry
                 </button>

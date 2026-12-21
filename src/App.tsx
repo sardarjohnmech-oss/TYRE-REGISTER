@@ -1402,8 +1402,8 @@ export default function App() {
 
   if (!authReady) {
     return (
-      <div className="min-h-screen bg-[#F6F8EB] flex items-center justify-center p-6">
-        <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-white border border-[#e7ecc4] shadow-sm text-sm font-bold text-slate-800">
+      <div className="min-h-screen bg-[#F5F3FE] flex items-center justify-center p-6">
+        <div className="flex items-center gap-3 px-5 py-3.5 rounded-2xl bg-white border border-[#DCD6FA] shadow-sm text-sm font-bold text-slate-800">
           <Loader2 className="w-5 h-5 animate-spin text-slate-700" />
           Loading account…
         </div>
@@ -1416,7 +1416,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F8EB] text-slate-900">
+    <div className="min-h-screen bg-[#F5F3FE] text-slate-900">
       {/* Screen UI (hidden when printing) */}
       <div className="no-print w-full flex flex-col md:flex-row min-h-screen md:h-screen md:overflow-hidden px-3 sm:px-4 py-3 gap-4">
         {/* Left Vertical Icon Rail */}
@@ -1435,12 +1435,12 @@ export default function App() {
               }}
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
                 isMatrixAllActive
-                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
-                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+                  ? 'glass-purple text-white border-[#A394E4]/70'
+                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
               }`}
             >
               <TableProperties className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+              <span className="text-[9px] font-bold tracking-wider uppercase">
                 REGISTER
               </span>
             </button>
@@ -1454,12 +1454,12 @@ export default function App() {
               }}
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
                 viewMode === 'inspection'
-                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
-                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+                  ? 'glass-purple text-white border-[#A394E4]/70'
+                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
               }`}
             >
               <Gauge className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+              <span className="text-[9px] font-bold tracking-wider uppercase">
                 INSPECT
               </span>
             </button>
@@ -1474,12 +1474,12 @@ export default function App() {
               }}
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
                 isAlertsActive
-                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
-                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+                  ? 'glass-purple text-white border-[#A394E4]/70'
+                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
               }`}
             >
               <AlertTriangle className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+              <span className="text-[9px] font-bold tracking-wider uppercase">
                 ALERTS
               </span>
             </button>
@@ -1494,12 +1494,12 @@ export default function App() {
               title="New Tyre Receipt (Inventory Input A Report)"
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
                 viewMode === 'inventory'
-                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
-                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+                  ? 'glass-purple text-white border-[#A394E4]/70'
+                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
               }`}
             >
               <PackagePlus className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+              <span className="text-[9px] font-bold tracking-wider uppercase">
                 RECEIPT
               </span>
             </button>
@@ -1514,12 +1514,12 @@ export default function App() {
               title="Tyre Mounting & Demounting B Report"
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
                 viewMode === 'mounting'
-                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
-                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+                  ? 'glass-purple text-white border-[#A394E4]/70'
+                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
               }`}
             >
               <ArrowLeftRight className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+              <span className="text-[9px] font-bold tracking-wider uppercase">
                 MOUNT
               </span>
             </button>
@@ -1534,12 +1534,12 @@ export default function App() {
               title="New Tyre Order Receipt Table"
               className={`w-[68px] h-[68px] rounded-[18px] flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0 border ${
                 viewMode === 'orderReceipt'
-                  ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022] shadow-[0_10px_22px_-6px_rgba(154,173,14,0.55)]'
-                  : 'bg-white text-slate-800 border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#fafce8] hover:-translate-y-0.5'
+                  ? 'glass-purple text-white border-[#A394E4]/70'
+                  : 'glass-nav-tile text-slate-800 hover:-translate-y-0.5'
               }`}
             >
               <ClipboardList className="w-5 h-5" />
-              <span className="text-[9px] font-bold tracking-wider uppercase text-slate-900">
+              <span className="text-[9px] font-bold tracking-wider uppercase">
                 ORDER
               </span>
             </button>
@@ -1549,7 +1549,7 @@ export default function App() {
               type="button"
               onClick={() => exportFleetToCSV(units)}
               title="Export full fleet register to CSV"
-              className="w-[68px] h-[68px] rounded-[18px] bg-white text-slate-800 border border-[#e7ecc4] shadow-[0_8px_20px_-6px_rgba(72,84,12,0.14)] hover:bg-[#E7F53D] hover:text-slate-950 hover:-translate-y-0.5 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0"
+              className="w-[68px] h-[68px] rounded-[18px] glass-nav-tile text-slate-800 border hover:text-[#38269C] hover:-translate-y-0.5 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer shrink-0"
             >
               <Download className="w-5 h-5" />
               <span className="text-[9px] font-bold tracking-wider uppercase">
@@ -1581,13 +1581,13 @@ export default function App() {
             </div>
           )}
           {cloudLoading && (
-            <div className="no-print mb-3 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white border border-[#e7ecc4] text-xs font-semibold text-slate-700">
+            <div className="no-print mb-3 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white border border-[#DCD6FA] text-xs font-semibold text-slate-700">
               <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
               Loading live data for {user?.email}…
             </div>
           )}
           {showEmptyWorkspaceSetup && (
-            <div className="no-print mb-4 rounded-3xl bg-white border border-[#e7ecc4] p-5 shadow-[0_10px_24px_-12px_rgba(72,84,12,0.18)]">
+            <div className="no-print mb-4 rounded-3xl bg-white border border-[#DCD6FA] p-5 shadow-[0_10px_24px_-12px_rgba(87,66,198,0.16)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="text-base font-black text-slate-950">
@@ -1605,7 +1605,7 @@ export default function App() {
                       type="button"
                       disabled={seedingCloud}
                       onClick={handleUploadLocalDataToCloud}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#E7F53D] border border-[#cfe022] text-xs font-extrabold text-slate-950 hover:brightness-95 transition cursor-pointer disabled:opacity-60"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full glass-purple border border-[#A394E4]/70 text-xs font-extrabold text-white transition cursor-pointer disabled:opacity-60"
                     >
                       {seedingCloud ? (
                         <Loader2 className="w-3.5 h-3.5 animate-spin" />

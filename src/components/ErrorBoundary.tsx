@@ -32,8 +32,8 @@ export class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       const isQuota = this.state.message.toLowerCase().includes('quota exceeded');
       return (
-        <div className="min-h-screen bg-[#F6F8EB] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-[#e7ecc4] rounded-3xl p-6 shadow-[0_14px_34px_-12px_rgba(72,84,12,0.2)] text-center">
+        <div className="min-h-screen bg-[#F5F3FE] flex items-center justify-center p-6">
+          <div className="max-w-md w-full bg-white border border-[#DCD6FA] rounded-3xl p-6 shadow-[0_14px_34px_-12px_rgba(87,66,198,0.18)] text-center">
             <div className="w-12 h-12 rounded-2xl bg-red-50 border border-red-200 flex items-center justify-center mx-auto mb-3 text-red-600">
               <AlertTriangle className="w-6 h-6" />
             </div>
@@ -48,7 +48,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#E7F53D] border border-[#cfe022] text-sm font-bold text-slate-950 hover:brightness-95 transition cursor-pointer"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full glass-purple border border-[#A394E4]/70 text-sm font-bold text-white transition cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               Reload App

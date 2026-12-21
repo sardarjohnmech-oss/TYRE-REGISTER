@@ -46,14 +46,14 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onContinueOffline }) => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8EB] flex flex-col items-center justify-center px-4 py-8">
+    <div className="min-h-screen bg-[#F5F3FE] flex flex-col items-center justify-center px-4 py-8">
       <div className="w-full max-w-2xl mb-6">
         <HeaderBanner />
       </div>
 
-      <div className="w-full max-w-md bg-white border border-[#e7ecc4] rounded-[28px] p-7 sm:p-8 shadow-[0_18px_40px_-14px_rgba(72,84,12,0.22)]">
-        <div className="w-12 h-12 rounded-2xl bg-[#E7F53D] border border-[#cfe022] flex items-center justify-center mb-4 shadow-xs">
-          <Cloud className="w-6 h-6 text-slate-950" />
+      <div className="w-full max-w-md soft-card !rounded-[28px] p-7 sm:p-8">
+        <div className="w-12 h-12 rounded-2xl glass-purple border border-[#A394E4]/70 flex items-center justify-center mb-4">
+          <Cloud className="w-6 h-6 text-white" />
         </div>
 
         <h2 className="text-2xl font-black text-slate-950 tracking-tight mb-1.5">
@@ -74,7 +74,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onContinueOffline }) => {
           type="button"
           onClick={handleGoogleSignIn}
           disabled={signingIn}
-          className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-full bg-[#E7F53D] border border-[#cfe022] text-sm font-extrabold text-slate-950 shadow-[0_10px_22px_-8px_rgba(132,158,12,0.55)] hover:brightness-95 active:scale-[0.99] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full flex items-center justify-center gap-2.5 px-5 py-3.5 rounded-full glass-purple border border-[#A394E4]/70 text-sm font-extrabold text-white active:scale-[0.99] transition cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {signingIn ? (
             <>

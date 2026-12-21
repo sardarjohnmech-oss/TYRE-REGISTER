@@ -99,7 +99,7 @@ export const TableScrollShell: React.FC<TableScrollShellProps> = ({
 
       {/* Always-visible sticky bottom horizontal scrollbar */}
       <div
-        className={`no-print sticky bottom-0 z-30 shrink-0 rounded-b-[22px] border-t border-[#dfe6b3] bg-[#fafcf0]/95 backdrop-blur-xs px-2 py-1 shadow-[0_-4px_12px_-4px_rgba(72,84,12,0.14)] ${
+        className={`no-print sticky bottom-0 z-30 shrink-0 rounded-b-[22px] border-t border-[#D6CFF8] bg-[#F6F5FE]/95 backdrop-blur-xs px-2 py-1 shadow-[0_-4px_12px_-4px_rgba(87,66,198,0.12)] ${
           hasOverflow ? 'block' : 'hidden'
         }`}
       >

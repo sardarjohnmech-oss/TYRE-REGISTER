@@ -38,6 +38,8 @@ import {
   hasTyreRecordData,
   inferTyreMake,
   isDotExpired,
+  isLowTreadDepth,
+  isWarningTreadDepth,
   parseDotValue,
 } from '../utils/tyreUtils';
 
@@ -450,7 +452,7 @@ export const TyreInspectionDashboard: React.FC<
         onClick={() => onInspectTyre(pos)}
         title={`${getPositionDisplayLabel(pos, axleConfig)} · Punch: ${tyre?.punchNumber || 'Unassigned'} · Depth: ${formatDepth(tyre?.depthMm)} · DOT: ${tyre?.dotYear || 'N/A'}`}
         className={`group relative flex flex-col items-center justify-center transition-transform duration-150 hover:-translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900 rounded-[14px] ${
-          isEditingThis ? 'ring-2 ring-[#E7F53D] ring-offset-2' : ''
+          isEditingThis ? 'ring-2 ring-[#5742C6] ring-offset-2' : ''
         }`}
       >
         {/* Clean Condition Color Indicator Above Tyre (No Background Shading Shape) */}
@@ -741,7 +743,7 @@ export const TyreInspectionDashboard: React.FC<
               }}
               placeholder="Search unit number or vehicle..."
               aria-label="Search or switch fleet unit"
-              className="w-full pl-9 pr-8 py-2 text-sm font-medium bg-[#FAFCEB] border border-[#dfe6b3] rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-[#b5c60f] focus:ring-2 focus:ring-[#E7F53D]/60"
+              className="w-full pl-9 pr-8 py-2 text-sm font-medium bg-[#F6F4FE] border border-[#D6CFF8] rounded-xl text-slate-900 focus:outline-none focus:bg-white focus:border-[#5742C6] focus:ring-2 focus:ring-[#5742C6]/60"
             />
             {unitSearch && (
               <button
@@ -759,7 +761,7 @@ export const TyreInspectionDashboard: React.FC<
           </div>
 
           {showUnitDropdown && (
-            <div className="absolute right-0 mt-1.5 w-full bg-white rounded-xl shadow-xl border border-[#e7ecc4] max-h-64 overflow-y-auto z-50 py-1">
+            <div className="absolute right-0 mt-1.5 w-full bg-white rounded-xl shadow-xl border border-[#DCD6FA] max-h-64 overflow-y-auto z-50 py-1">
               {filteredDropdownUnits.length === 0 ? (
                 <div className="px-3.5 py-2.5 text-xs text-slate-500">
                   No matching units found.
@@ -770,8 +772,8 @@ export const TyreInspectionDashboard: React.FC<
                     key={u.id}
                     type="button"
                     onClick={() => handleChooseUnit(u)}
-                    className={`w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 hover:bg-[#F7FAE0] cursor-pointer ${
-                      u.id === selectedUnit.id ? 'bg-[#E7F53D]/45' : ''
+                    className={`w-full px-3.5 py-2 text-left flex items-center justify-between gap-2 hover:bg-[#F0EEFE] cursor-pointer ${
+                      u.id === selectedUnit.id ? 'bg-[#5742C6]/15' : ''
                     }`}
                   >
                     <div className="min-w-0">
@@ -926,7 +928,7 @@ export const TyreInspectionDashboard: React.FC<
                     <button
                       type="button"
                       onClick={openMetaEditor}
-                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#667A00] hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#38269C] hover:underline cursor-pointer"
                     >
                       <Pencil className="w-3 h-3" />
                       Edit
@@ -970,7 +972,7 @@ export const TyreInspectionDashboard: React.FC<
                         type="date"
                         value={draftDate}
                         onChange={(e) => setDraftDate(e.target.value)}
-                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                        className="w-full px-2 py-1 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                       />
                     </div>
                     <div>
@@ -982,7 +984,7 @@ export const TyreInspectionDashboard: React.FC<
                         min="0"
                         value={draftOdometer}
                         onChange={(e) => setDraftOdometer(e.target.value)}
-                        className="w-full px-2 py-1 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                        className="w-full px-2 py-1 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                       />
                     </div>
                     <div className="space-y-1.5 pt-0.5">
@@ -1013,7 +1015,7 @@ export const TyreInspectionDashboard: React.FC<
                     <div className="flex items-center gap-1.5 pt-1">
                       <button
                         type="submit"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold bg-[#E7F53D] text-slate-950 border border-[#cfe022] rounded-md hover:bg-[#d8e829] cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-bold bg-[#5742C6] text-white border border-[#422EB4] rounded-md hover:bg-[#4A35BC] cursor-pointer"
                       >
                         <Check className="w-3 h-3" />
                         Save
@@ -1088,7 +1090,7 @@ export const TyreInspectionDashboard: React.FC<
                           <button
                             type="button"
                             onClick={() => startCardEdit(item.position)}
-                            className="text-[11px] font-bold text-slate-900 hover:text-slate-950 underline decoration-[#b5c60f] underline-offset-2 shrink-0 cursor-pointer"
+                            className="text-[11px] font-bold text-slate-900 hover:text-slate-950 underline decoration-[#5742C6] underline-offset-2 shrink-0 cursor-pointer"
                           >
                             Edit
                           </button>
@@ -1116,18 +1118,18 @@ export const TyreInspectionDashboard: React.FC<
                   <span className="h-1 w-5 rounded-full bg-red-500" />
                   <span className="h-1 w-5 rounded-full bg-amber-400" />
                   <span className="h-1 w-5 rounded-full bg-emerald-500" />
-                  <span className="h-1 w-5 rounded-full bg-[#b5c60f]" />
+                  <span className="h-1 w-5 rounded-full bg-[#5742C6]" />
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1 p-1 bg-[#F2F5DE] rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-[#EFEDFD] rounded-lg">
               <button
                 type="button"
                 onClick={() => setCardFilter('all')}
                 className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   cardFilter === 'all'
-                    ? 'bg-[#E7F53D] text-slate-950 shadow-xs'
+                    ? 'bg-[#5742C6] text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
@@ -1138,7 +1140,7 @@ export const TyreInspectionDashboard: React.FC<
                 onClick={() => setCardFilter('alerts')}
                 className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap ${
                   cardFilter === 'alerts'
-                    ? 'bg-[#E7F53D] text-red-700 shadow-xs'
+                    ? 'bg-[#5742C6] text-white shadow-xs'
                     : 'text-slate-700 hover:text-slate-900'
                 }`}
               >
@@ -1280,7 +1282,16 @@ export const TyreInspectionDashboard: React.FC<
                                   <span className="font-bold text-slate-900">
                                     {tyre?.punchNumber || 'No Punch #'}
                                   </span>
-                                  <span className="text-slate-400">
+                                  <span
+                                    title={
+                                      getDotExpiryInfo(tyre?.dotYear)?.tooltip
+                                    }
+                                    className={
+                                      expired
+                                        ? 'text-red-600 font-bold'
+                                        : 'text-slate-400'
+                                    }
+                                  >
                                     (DOT {formatDotCode(tyre?.dotYear)})
                                   </span>
                                 </div>
@@ -1292,9 +1303,10 @@ export const TyreInspectionDashboard: React.FC<
                                       </div>
                                       <div
                                         className={`text-xs sm:text-sm font-mono font-bold tabular-nums whitespace-nowrap ${
-                                          severity === 'red'
+                                          hasData && isLowTreadDepth(tyre)
                                             ? 'text-red-600'
-                                            : severity === 'yellow'
+                                            : hasData &&
+                                                isWarningTreadDepth(tyre)
                                               ? 'text-amber-600'
                                               : 'text-slate-900'
                                         }`}
@@ -1348,7 +1360,7 @@ export const TyreInspectionDashboard: React.FC<
                                     type="button"
                                     onClick={() => startCardEdit(pos)}
                                     title={`Direct edit ${posCode}`}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-900 bg-[#F4F8CF] border border-[#dce87a] hover:bg-[#E7F53D] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-slate-900 bg-[#E7E3FC] border border-[#C6BDF5] hover:bg-[#5742C6] hover:text-white rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                     Edit
@@ -1397,7 +1409,7 @@ export const TyreInspectionDashboard: React.FC<
                                       {posFullLabel}
                                     </span>
                                   </div>
-                                  <span className="text-[11px] font-bold text-[#667A00] bg-[#E7F53D]/40 px-2 py-0.5 rounded">
+                                  <span className="text-[11px] font-bold text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5] px-2 py-0.5 rounded">
                                     Direct Edit Mode
                                   </span>
                                 </div>
@@ -1417,7 +1429,7 @@ export const TyreInspectionDashboard: React.FC<
                                       className={`w-full px-2.5 py-1.5 text-xs font-mono uppercase border rounded-lg focus:outline-none ${
                                         cardDraft.duplicateError
                                           ? 'bg-red-100 border-red-500 text-red-900 font-bold'
-                                          : 'bg-white border-slate-300 focus:border-[#b5c60f]'
+                                          : 'bg-white border-slate-300 focus:border-[#5742C6]'
                                       }`}
                                     />
                                     {cardDraft.duplicateError && (
@@ -1447,7 +1459,7 @@ export const TyreInspectionDashboard: React.FC<
                                         })
                                       }
                                       placeholder="315/80R22.5"
-                                      className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono uppercase border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                                     />
                                   </div>
 
@@ -1470,7 +1482,7 @@ export const TyreInspectionDashboard: React.FC<
                                             depthOuterStr: e.target.value,
                                           })
                                         }
-                                        className="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f] tabular-nums"
+                                        className="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6] tabular-nums"
                                       />
                                       <input
                                         type="number"
@@ -1486,7 +1498,7 @@ export const TyreInspectionDashboard: React.FC<
                                             depthInnerStr: e.target.value,
                                           })
                                         }
-                                        className="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f] tabular-nums"
+                                        className="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6] tabular-nums"
                                       />
                                     </div>
                                   </div>
@@ -1506,7 +1518,7 @@ export const TyreInspectionDashboard: React.FC<
                                           pressureStr: e.target.value,
                                         })
                                       }
-                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                                     />
                                   </div>
 
@@ -1539,7 +1551,7 @@ export const TyreInspectionDashboard: React.FC<
                                             className={`w-full px-2.5 py-1.5 text-xs font-mono border rounded-lg focus:outline-none ${
                                               draftDotInfo?.isExpired
                                                 ? 'bg-red-50 border-red-400 text-red-700 font-bold'
-                                                : 'border-slate-300 focus:border-[#b5c60f]'
+                                                : 'border-slate-300 focus:border-[#5742C6]'
                                             }`}
                                           />
                                           {draftDotInfo && (
@@ -1576,7 +1588,7 @@ export const TyreInspectionDashboard: React.FC<
                                           condition: e.target.value,
                                         })
                                       }
-                                      className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                      className="w-full px-2 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                                     >
                                       {CONDITION_OPTIONS.map((opt) => (
                                         <option key={opt} value={opt}>
@@ -1599,7 +1611,7 @@ export const TyreInspectionDashboard: React.FC<
                                           lastInspectedDate: e.target.value,
                                         })
                                       }
-                                      className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                      className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                                     />
                                   </div>
 
@@ -1617,7 +1629,7 @@ export const TyreInspectionDashboard: React.FC<
                                           mileageStr: e.target.value,
                                         })
                                       }
-                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                      className="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                                     />
                                   </div>
                                 </div>
@@ -1633,7 +1645,7 @@ export const TyreInspectionDashboard: React.FC<
                                       })
                                     }
                                     placeholder="Workshop issue or remark..."
-                                    className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                                    className="flex-1 px-3 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
                                   />
 
                                   <div className="flex items-center gap-2 shrink-0">
@@ -1646,7 +1658,7 @@ export const TyreInspectionDashboard: React.FC<
                                     </button>
                                     <button
                                       type="submit"
-                                      className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] hover:bg-[#d8e829] rounded-lg cursor-pointer"
+                                      className="inline-flex items-center gap-1 px-3.5 py-1.5 text-xs font-bold text-white glass-purple border border-[#A394E4]/70 rounded-lg cursor-pointer"
                                     >
                                       <Check className="w-3.5 h-3.5" />
                                       Update Tyre

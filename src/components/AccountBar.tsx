@@ -17,14 +17,14 @@ export const AccountBar: React.FC<AccountBarProps> = ({
 }) => {
   if (!user) {
     return (
-      <div className="no-print mb-3 flex items-center justify-between gap-3 px-4 py-2 rounded-2xl bg-white border border-[#e7ecc4] shadow-[0_6px_16px_-8px_rgba(72,84,12,0.16)]">
+      <div className="no-print mb-3 flex items-center justify-between gap-3 px-4 py-2 rounded-2xl bg-white border border-[#DCD6FA] shadow-[0_6px_16px_-8px_rgba(87,66,198,0.14)]">
         <span className="text-xs font-semibold text-slate-600">
           Offline mode — changes are stored only on this device.
         </span>
         <button
           type="button"
           onClick={onSignIn}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#E7F53D] border border-[#cfe022] text-xs font-bold text-slate-950 hover:brightness-95 transition cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#5742C6] border border-[#422EB4] text-xs font-bold text-white hover:brightness-95 transition cursor-pointer shrink-0"
         >
           <LogIn className="w-3.5 h-3.5" />
           Sign in with Gmail
@@ -39,17 +39,17 @@ export const AccountBar: React.FC<AccountBarProps> = ({
     .toUpperCase();
 
   return (
-    <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-white border border-[#e7ecc4] shadow-[0_6px_16px_-8px_rgba(72,84,12,0.16)]">
+    <div className="no-print mb-3 flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-white border border-[#DCD6FA] shadow-[0_6px_16px_-8px_rgba(87,66,198,0.14)]">
       <div className="flex items-center gap-2.5 min-w-0">
         {user.photoURL ? (
           <img
             src={user.photoURL}
             alt={user.displayName || 'Account'}
             referrerPolicy="no-referrer"
-            className="w-7 h-7 rounded-full border border-[#dce4a8] shrink-0 object-cover"
+            className="w-7 h-7 rounded-full border border-[#CEC6F6] shrink-0 object-cover"
           />
         ) : (
-          <div className="w-7 h-7 rounded-full bg-[#E7F53D] border border-[#cfe022] text-slate-950 text-xs font-black flex items-center justify-center shrink-0">
+          <div className="w-7 h-7 rounded-full bg-[#5742C6] border border-[#422EB4] text-white text-xs font-black flex items-center justify-center shrink-0">
             {initial}
           </div>
         )}

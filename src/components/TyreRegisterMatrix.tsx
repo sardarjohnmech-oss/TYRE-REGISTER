@@ -658,7 +658,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="soft-pill inline-flex items-center gap-2.5 px-4 py-1.5 text-[11px] font-bold tracking-wider text-slate-800 uppercase">
           <span>FLEET REGISTER</span>
-          <Eye className="w-3.5 h-3.5 text-[#758A00]" />
+          <Eye className="w-3.5 h-3.5 text-[#342293]" />
         </div>
 
         <div className="text-xs text-slate-500 font-medium hidden sm:flex items-center gap-2">
@@ -683,8 +683,8 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                   x2="100%"
                   y2="100%"
                 >
-                  <stop offset="0%" stopColor="#E7F53D" />
-                  <stop offset="100%" stopColor="#7C9A08" />
+                  <stop offset="0%" stopColor="#5742C6" />
+                  <stop offset="100%" stopColor="#362498" />
                 </linearGradient>
               </defs>
               <circle
@@ -692,7 +692,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                 cy="48"
                 r={radius}
                 fill="none"
-                stroke="#F2F5DE"
+                stroke="#EFEDFD"
                 strokeWidth="12"
               />
               <circle
@@ -729,7 +729,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                     )
                   }
                   aria-label="Filter summary by vehicle category"
-                  className="appearance-none bg-[#F2F6D5] hover:bg-[#E7F53D] text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#dce87a]"
+                  className="appearance-none bg-[#EAE6FC] hover:bg-[#5742C6] hover:text-white text-slate-900 text-[10px] font-bold uppercase tracking-wide pl-3 pr-7 py-1.5 rounded-full cursor-pointer focus:outline-none border border-[#C6BDF5]"
                 >
                   {VEHICLE_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -743,8 +743,8 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
 
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div>
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#5F7200] mb-1.5 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full border-2 border-[#94B000] bg-[#E7F53D] inline-block" />
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#2C1C80] mb-1.5 flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full border-2 border-[#3F2CAC] bg-[#5742C6] inline-block" />
                   SAFE TYRES
                 </div>
                 <div className="space-y-1 text-slate-500 tabular-nums">
@@ -811,14 +811,14 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
               onChangeAlertFilter(alertFilter === 'red' ? 'all' : 'red')
             }
             title="Click to filter critical units"
-            className="w-24 h-24 rounded-[20px] bg-gradient-to-br from-[#E7F53D] to-[#C6D818] border border-[#bfd115] shadow-[0_12px_24px_-8px_rgba(148,168,14,0.5)] flex flex-col items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-[1.03]"
+            className="w-24 h-24 rounded-[20px] glass-purple border border-[#A394E4]/70 flex flex-col items-center justify-center shrink-0 cursor-pointer transition-transform hover:scale-[1.03]"
           >
             <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center shadow-xs">
               <span className="text-xl font-extrabold text-slate-900 tabular-nums">
                 {kpiStats.totalAlerts}
               </span>
             </div>
-            <span className="text-[9px] font-extrabold tracking-wider text-slate-900 uppercase mt-1.5">
+            <span className="text-[9px] font-extrabold tracking-wider text-white drop-shadow-[0_1px_2px_rgba(29,16,104,0.45)] uppercase mt-1.5">
               ACTIVE ALERTS
             </span>
           </button>
@@ -879,7 +879,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search unit, description, punch #..."
-            className="soft-pill w-full pl-5 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#E7F53D]"
+            className="soft-pill w-full pl-5 pr-10 py-2.5 text-xs font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#5742C6]"
           />
           {searchQuery ? (
             <button
@@ -891,7 +891,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
               <X className="w-3.5 h-3.5" />
             </button>
           ) : (
-            <Search className="w-4 h-4 text-[#758A00] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-[#342293] absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none" />
           )}
         </div>
 
@@ -900,18 +900,18 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
           <button
             type="button"
             onClick={onOpenImportFleet}
-            className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Upload className="w-3.5 h-3.5 text-[#758A00]" />
+            <Upload className="w-3.5 h-3.5 text-[#342293]" />
             <span>Import</span>
           </button>
 
           <button
             type="button"
             onClick={() => exportFleetToCSV(filteredUnits)}
-            className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-[#758A00]" />
+            <Download className="w-3.5 h-3.5 text-[#342293]" />
             <span>Export CSV</span>
           </button>
 
@@ -924,7 +924,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
           <button
             type="button"
             onClick={onOpenAddUnit}
-            className="rounded-full bg-[#E7F53D] border border-[#cfe022] shadow-[0_8px_20px_-6px_rgba(148,168,14,0.45)] inline-flex items-center gap-1.5 px-5 py-2 text-xs font-extrabold tracking-wide text-slate-950 hover:bg-[#d8e829] transition-colors uppercase whitespace-nowrap shrink-0 cursor-pointer"
+            className="rounded-full glass-purple border border-[#A394E4]/70 inline-flex items-center gap-1.5 px-5 py-2 text-xs font-extrabold tracking-wide text-white transition-all uppercase whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>ADD UNIT</span>
@@ -936,18 +936,18 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
               onClick={() => setShowFilterMenu((v) => !v)}
               className={`soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeFilterCount > 0
-                  ? 'text-slate-950 ring-2 ring-[#E7F53D] bg-[#fcfee9]'
-                  : 'text-slate-800 hover:bg-[#fafce8]'
+                  ? 'text-slate-950 ring-2 ring-[#5742C6] bg-[#F9F8FF]'
+                  : 'text-slate-800 hover:bg-[#F4F2FE]'
               }`}
             >
-              <Filter className="w-3.5 h-3.5 text-[#758A00]" />
+              <Filter className="w-3.5 h-3.5 text-[#342293]" />
               <span>
                 Filter{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
               </span>
             </button>
 
             {showFilterMenu && (
-              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#e7ecc4] p-4 z-50 space-y-3">
+              <div className="absolute right-0 mt-2 w-64 bg-white rounded-2xl shadow-xl border border-[#DCD6FA] p-4 z-50 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-900">
                     Filter Register
@@ -958,7 +958,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                       setCategoryFilter('All');
                       onChangeAlertFilter('all');
                     }}
-                    className="text-[11px] font-semibold text-[#667A00] hover:underline cursor-pointer"
+                    className="text-[11px] font-semibold text-[#38269C] hover:underline cursor-pointer"
                   >
                     Clear all
                   </button>
@@ -975,7 +975,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                         e.target.value as 'All' | VehicleCategory
                       )
                     }
-                    className="w-full px-2.5 py-1.5 text-xs bg-[#F8FAE8] border border-[#dfe6b3] rounded-lg text-slate-900"
+                    className="w-full px-2.5 py-1.5 text-xs bg-[#F2F0FE] border border-[#D6CFF8] rounded-lg text-slate-900"
                   >
                     {VEHICLE_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -1004,8 +1004,8 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                         onClick={() => onChangeAlertFilter(val)}
                         className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                           alertFilter === val
-                            ? 'bg-[#E7F53D] text-slate-950 border border-[#cfe022]'
-                            : 'bg-[#F8FAE8] text-slate-700 hover:bg-[#eff4cb]'
+                            ? 'bg-[#5742C6] text-white border border-[#422EB4]'
+                            : 'bg-[#F2F0FE] text-slate-700 hover:bg-[#E8E4FC]'
                         }`}
                       >
                         {label}
@@ -1042,7 +1042,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
       {/* Bulk Selection & Unit Delete Confirmation Bar */}
       {(selectedKeys.size > 0 ||
         (pendingUnitDeleteIds && pendingUnitDeleteIds.length > 0)) && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-[#F7FAE0] border border-[#d6e45d] text-xs shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 rounded-2xl bg-[#F0EEFE] border border-[#AFA4F0] text-xs shadow-xs">
           {pendingUnitDeleteIds && pendingUnitDeleteIds.length > 0 ? (
             <>
               <div className="flex items-center gap-2 font-semibold text-red-700">
@@ -1073,7 +1073,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
           ) : (
             <>
               <div className="flex items-center gap-2.5">
-                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-[#E7F53D] text-slate-950 font-extrabold tabular-nums">
+                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-lg bg-[#5742C6] text-white font-extrabold tabular-nums">
                   {selectedKeys.size}
                 </span>
                 <span className="font-semibold text-slate-800">
@@ -1094,7 +1094,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                 <button
                   type="button"
                   onClick={toggleSelectAll}
-                  className="px-3 py-1.5 rounded-xl bg-white border border-[#dce4a8] text-slate-800 font-semibold hover:bg-[#eff4cb] cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-white border border-[#CEC6F6] text-slate-800 font-semibold hover:bg-[#E8E4FC] cursor-pointer"
                 >
                   {allVisibleSelected ? 'Unselect All' : 'Select All'}
                 </button>
@@ -1136,8 +1136,8 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
         <TableScrollShell>
           <table className="w-full min-w-[1740px] border-collapse text-xs">
             <thead className="sticky top-0 z-30">
-              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400">
-                <th className="bg-[#E7F53D] border-r border-slate-400/70 px-2 py-3 text-center align-middle w-[44px] min-w-[44px]">
+              <tr className="glass-purple-head text-white border-b border-[#3D29A6]/70">
+                <th className="glass-purple-head border-r border-white/20 px-2 py-3 text-center align-middle w-[44px] min-w-[44px]">
                   <input
                     ref={selectAllRef}
                     type="checkbox"
@@ -1153,10 +1153,10 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                     className="w-4 h-4 rounded accent-slate-900 cursor-pointer align-middle"
                   />
                 </th>
-                <th className="bg-[#E7F53D] border-r border-slate-400/70 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[98px] min-w-[98px]">
+                <th className="glass-purple-head border-r border-white/20 px-3 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[98px] min-w-[98px]">
                   Unit Number
                 </th>
-                <th className="bg-[#E7F53D] border-r border-slate-400/70 px-3.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[220px] min-w-[220px]">
+                <th className="glass-purple-head border-r border-white/20 px-3.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[220px] min-w-[220px]">
                   Description
                 </th>
                 <th className="border-r border-slate-400/60 px-2.5 py-3 text-center text-[11px] font-extrabold tracking-wide whitespace-nowrap w-[76px]">
@@ -1339,8 +1339,8 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                             key={`${unit.id}-${pos}`}
                             className={`${
                               isRowSelected
-                                ? 'bg-[#F7FAE0] hover:bg-[#eff4c8]'
-                                : 'bg-white hover:bg-[#FCFDEA]'
+                                ? 'bg-[#F0EEFE] hover:bg-[#E4DFFC]'
+                                : 'bg-white hover:bg-[#F9F8FF]'
                             } transition-colors`}
                           >
                             {/* Row Checkbox */}
@@ -1366,7 +1366,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                   type="button"
                                   onClick={() => onSelectUnit(unit.id)}
                                   title={`Open ${unit.unitNumber} axle inspection`}
-                                  className="font-mono text-xs font-extrabold text-slate-950 bg-[#E7F53D]/55 hover:bg-[#E7F53D] px-2 py-1 rounded-md transition-colors cursor-pointer inline-block"
+                                  className="font-mono text-xs font-extrabold text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5] hover:bg-[#5742C6] hover:border-[#422EB4] hover:text-white px-2 py-1 rounded-md transition-colors cursor-pointer inline-block"
                                 >
                                   {unit.unitNumber}
                                 </button>
@@ -1377,7 +1377,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     onClick={() => onSelectUnit(unit.id)}
                                     title={`Inspect ${unit.unitNumber}`}
                                     aria-label={`Inspect ${unit.unitNumber}`}
-                                    className="p-1 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
+                                    className="p-1 rounded-full text-slate-500 hover:text-white hover:bg-[#5742C6] transition-colors cursor-pointer"
                                   >
                                     <Eye className="w-3.5 h-3.5" />
                                   </button>
@@ -1387,7 +1387,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     onClick={() => onEditUnit(unit)}
                                     title={`Edit ${unit.unitNumber} axle configuration & details`}
                                     aria-label={`Edit ${unit.unitNumber} axle configuration`}
-                                    className="p-1 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
+                                    className="p-1 rounded-full text-slate-500 hover:text-white hover:bg-[#5742C6] transition-colors cursor-pointer"
                                   >
                                     <Pencil className="w-3.5 h-3.5" />
                                   </button>
@@ -1403,22 +1403,22 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                         )
                                       }
                                       aria-label={`Actions for ${unit.unitNumber}`}
-                                      className="p-1 rounded-full text-slate-500 hover:text-slate-950 hover:bg-[#E7F53D] transition-colors cursor-pointer"
+                                      className="p-1 rounded-full text-slate-500 hover:text-white hover:bg-[#5742C6] transition-colors cursor-pointer"
                                     >
                                       <MoreVertical className="w-3.5 h-3.5" />
                                     </button>
 
                                     {openActionUnitId === unit.id && (
-                                      <div className="absolute left-0 top-7 z-50 w-48 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 text-left">
+                                      <div className="absolute left-0 top-7 z-50 w-48 bg-white rounded-xl shadow-xl border border-[#DCD6FA] py-1.5 text-left">
                                         <button
                                           type="button"
                                           onClick={() => {
                                             setOpenActionUnitId(null);
                                             onEditUnit(unit);
                                           }}
-                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left flex items-center gap-2 cursor-pointer"
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F0EEFE] text-left flex items-center gap-2 cursor-pointer"
                                         >
-                                          <Pencil className="w-3.5 h-3.5 text-[#667A00]" />
+                                          <Pencil className="w-3.5 h-3.5 text-[#38269C]" />
                                           Edit Unit / Axle Config
                                         </button>
                                         <button
@@ -1427,7 +1427,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                             setOpenActionUnitId(null);
                                             onSelectUnit(unit.id);
                                           }}
-                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F0EEFE] text-left cursor-pointer"
                                         >
                                           Open Axle Inspection
                                         </button>
@@ -1437,7 +1437,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                             setOpenActionUnitId(null);
                                             startEditingRemark(unit);
                                           }}
-                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F0EEFE] text-left cursor-pointer"
                                         >
                                           Edit Unit Remark
                                         </button>
@@ -1447,7 +1447,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                             setOpenActionUnitId(null);
                                             onPrintSingleUnit(unit.id);
                                           }}
-                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F7FAE0] text-left cursor-pointer"
+                                          className="w-full px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F0EEFE] text-left cursor-pointer"
                                         >
                                           Print Unit Report
                                         </button>
@@ -1555,7 +1555,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                       }
                                       if (e.key === 'Escape') cancelEdit();
                                     }}
-                                    className="mt-2 w-full px-2 py-1 text-[11px] text-left bg-white border border-[#b5c60f] rounded-md outline-none resize-none"
+                                    className="mt-2 w-full px-2 py-1 text-[11px] text-left bg-white border border-[#5742C6] rounded-md outline-none resize-none"
                                   />
                                 ) : (
                                   unit.remark && (
@@ -1647,7 +1647,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                       className={`w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase rounded outline-none border ${
                                         isLiveDuplicate
                                           ? 'bg-red-100 border-red-500 text-red-900 font-bold'
-                                          : 'bg-white border-[#b5c60f]'
+                                          : 'bg-white border-[#5742C6]'
                                       }`}
                                     />
                                   ) : (
@@ -1690,7 +1690,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displaySerial
@@ -1720,7 +1720,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayTyreSize
@@ -1750,7 +1750,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1.5 py-0.5 text-[11px] text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1.5 py-0.5 text-[11px] text-center bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayMake
@@ -1780,7 +1780,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center uppercase bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayPattern
@@ -1828,7 +1828,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                         if (e.key === 'Enter') commitEdit();
                                         if (e.key === 'Escape') cancelEdit();
                                       }}
-                                      className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                      className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#5742C6] rounded outline-none"
                                     />
                                   ) : (
                                     <span className="inline-flex items-center justify-center gap-1">
@@ -1871,7 +1871,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1 py-0.5 text-[10px] bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1 py-0.5 text-[10px] bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayMountedDate
@@ -1902,7 +1902,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayMountingKms
@@ -1953,7 +1953,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                         if (e.key === 'Enter') commitEdit();
                                         if (e.key === 'Escape') cancelEdit();
                                       }}
-                                      className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                      className="w-full px-1.5 py-0.5 text-[11px] font-mono text-center bg-white border border-[#5742C6] rounded outline-none"
                                     />
                                   ) : (
                                     displayDepth
@@ -1987,7 +1987,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : airPressure !== null &&
                                 airPressure !== undefined ? (
@@ -2024,7 +2024,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1 py-0.5 text-[10px] bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1 py-0.5 text-[10px] bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayDate
@@ -2055,7 +2055,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Enter') commitEdit();
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
-                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-1 py-0.5 text-[11px] font-mono text-center bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayReading
@@ -2097,7 +2097,7 @@ export const TyreRegisterMatrix: React.FC<TyreRegisterMatrixProps> = ({
                                     if (e.key === 'Escape') cancelEdit();
                                   }}
                                   placeholder="Add condition or remark..."
-                                  className="w-full px-2 py-0.5 text-[11px] text-center bg-white border border-[#b5c60f] rounded outline-none"
+                                  className="w-full px-2 py-0.5 text-[11px] text-center bg-white border border-[#5742C6] rounded outline-none"
                                 />
                               ) : (
                                 displayConditionRemark || (

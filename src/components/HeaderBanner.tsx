@@ -3,40 +3,58 @@ import React from 'react';
 export const HeaderBanner: React.FC = () => {
   return (
     <header className="w-full mb-3 shrink-0">
-      <div className="tyre-track relative w-full h-[76px] sm:h-[88px] rounded-full bg-[#E7F53D] shadow-[0_10px_26px_-10px_rgba(132,158,12,0.45)] flex items-center overflow-hidden border border-[#d4e325]">
+      <div
+        className="tyre-track glass-purple relative w-full h-[76px] sm:h-[88px] rounded-full flex items-center overflow-hidden border border-[#A394E4]/70"
+        style={{
+          backgroundImage:
+            'radial-gradient(ellipse 34% 120% at 54% 12%, rgba(218, 211, 252, 0.48) 0%, rgba(163, 148, 228, 0.16) 44%, transparent 72%), linear-gradient(90deg, rgba(52, 34, 147, 0.42) 0%, rgba(88, 65, 209, 0) 14%, rgba(255, 255, 255, 0.08) 46%, rgba(235, 230, 255, 0.34) 55%, rgba(138, 120, 238, 0.12) 63%, rgba(66, 46, 180, 0.28) 100%), linear-gradient(178deg, #8674EE 0%, #5C45D6 24%, #523DC2 64%, #3B28A2 100%)',
+        }}
+      >
+        {/* Top curved glass specular reflection rim */}
+        <div
+          className="absolute inset-x-4 top-[3px] h-[36%] rounded-full pointer-events-none z-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(255, 255, 255, 0.44) 0%, rgba(218, 211, 252, 0.12) 60%, rgba(255, 255, 255, 0) 100%)',
+          }}
+        />
+        {/* Crisp vertical glass shine band echoing the Lumine mug highlight */}
+        <div
+          className="hidden sm:block absolute top-0 bottom-0 left-[54%] w-[10%] pointer-events-none z-0 blur-[1px]"
+          style={{
+            background:
+              'linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(226,220,255,0.28) 42%, rgba(255,255,255,0.42) 56%, rgba(218,211,252,0.12) 78%, rgba(255,255,255,0) 100%)',
+          }}
+        />
+        {/* Subtle luminous hairline curve mirroring the mug surface graphic */}
+        <svg
+          viewBox="0 0 1200 90"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="absolute inset-0 w-full h-full pointer-events-none z-0 opacity-35"
+        >
+          <path
+            d="M 760 -4 Q 690 48 520 56 L 260 56"
+            fill="none"
+            stroke="#DAD3FC"
+            strokeWidth="1.4"
+          />
+          <path
+            d="M 760 -4 Q 772 52 840 94"
+            fill="none"
+            stroke="#DAD3FC"
+            strokeWidth="1.2"
+          />
+        </svg>
+
         {/* Full-width Title Layer wiped/revealed by the rolling wheel center */}
         <div className="tyre-text-wipe relative z-10 w-full h-full flex items-center justify-center pl-3 pr-[72px] sm:px-24 select-none pointer-events-none">
-          <h1 className="font-display font-black text-[clamp(19px,6.2cqw,30px)] sm:text-[48px] uppercase tracking-[0.04em] sm:tracking-[0.07em] leading-none flex items-center gap-2.5 sm:gap-5 whitespace-nowrap">
-            <span
-              className="text-[#0F172A]"
-              style={{
-                WebkitTextStroke: '0.6px rgba(255, 255, 255, 0.35)',
-                textShadow: [
-                  '-1px 1px 0 #334155',
-                  '-2px 2px 0 #1E293B',
-                  '-3px 3px 0 #0F172A',
-                  '-4px 4px 0 #020617',
-                  '-6px 7px 10px rgba(15, 23, 42, 0.34)',
-                ].join(', '),
-              }}
-            >
-              TYRE
-            </span>
-            <span
-              className="text-white"
-              style={{
-                WebkitTextStroke: '1px #1E293B',
-                textShadow: [
-                  '-1px 1px 0 #E2E8F0',
-                  '-2px 2px 0 #475569',
-                  '-3px 3px 0 #1E3A8A',
-                  '-4px 4px 0 #172554',
-                  '-5px 5px 0 #0F172A',
-                  '-7px 8px 12px rgba(15, 23, 42, 0.38)',
-                ].join(', '),
-              }}
-            >
-              REGISTER
+          <h1 className="font-display font-extrabold text-[clamp(24px,7.5cqw,34px)] sm:text-[54px] tracking-[-0.035em] leading-none pb-1 whitespace-nowrap">
+            <span className="text-[#E0DAFF] drop-shadow-[0_1px_3px_rgba(32,18,112,0.35)]">
+              Tyre
+            </span>{' '}
+            <span className="text-white drop-shadow-[0_2px_6px_rgba(32,18,112,0.45)]">
+              Register
             </span>
           </h1>
         </div>

@@ -516,7 +516,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
               <span className="h-1 w-4 rounded-full bg-red-500" />
               <span className="h-1 w-4 rounded-full bg-amber-400" />
               <span className="h-1 w-4 rounded-full bg-emerald-500" />
-              <span className="h-1 w-4 rounded-full bg-[#b5c60f]" />
+              <span className="h-1 w-4 rounded-full bg-[#5742C6]" />
             </div>
           </div>
           <span className="text-[9px] font-semibold text-slate-400 uppercase tracking-wider">
@@ -643,9 +643,9 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                         </div>
                         <div
                           className={`text-[9.5px] font-mono font-bold tabular-nums ${
-                            severity === 'red'
+                            tyre && isLowTreadDepth(tyre)
                               ? 'text-red-600'
-                              : severity === 'yellow'
+                              : tyre && isWarningTreadDepth(tyre)
                                 ? 'text-amber-600'
                                 : 'text-slate-900'
                           }`}
@@ -713,7 +713,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
             ? { breakAfter: 'page', pageBreakAfter: 'always' }
             : undefined
         }
-        className={`bg-[#F6F8EB] text-slate-900 rounded-2xl ${
+        className={`bg-[#F5F3FE] text-slate-900 rounded-2xl ${
           isPortrait ? 'p-3' : 'p-3.5'
         }`}
       >
@@ -721,7 +721,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
         <div className="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 mb-2.5 flex items-center justify-between gap-3 print-avoid-break">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2 py-0.5 rounded-full bg-[#E7F53D] border border-[#cfe022] text-[9px] font-black tracking-wider uppercase text-slate-950 font-display shrink-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#5742C6] border border-[#422EB4] text-[9px] font-black tracking-wider uppercase text-white font-display shrink-0">
                 TYRE REGISTER
               </span>
               <h1 className="text-lg font-extrabold tracking-tight text-slate-900 font-mono">
@@ -811,11 +811,11 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
     const headPad = isPortrait ? 'px-1 py-1' : 'px-1.5 py-1.5';
 
     return (
-      <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+      <div className="hidden print:block min-h-screen bg-[#F5F3FE] p-2.5 text-slate-900">
         {pageStyle}
-        <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+        <div className="flex items-center justify-between gap-3 bg-white border border-[#DCD6FA] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
           <div className="flex items-center gap-2.5">
-            <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+            <div className="bg-[#5742C6] text-white font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
               REPORT &ldquo;A&rdquo;
             </div>
             <div>
@@ -833,14 +833,14 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+        <div className="bg-white rounded-2xl border border-[#DCD6FA] overflow-hidden">
           <table
             className={`w-full border-collapse text-slate-800 ${
               isPortrait ? 'text-[6.2px]' : 'text-[8px]'
             }`}
           >
             <thead className="[display:table-header-group]">
-              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+              <tr className="bg-[#5742C6] text-white border-b border-slate-400/80">
                 {[
                   'Sr No',
                   'Branch Plant',
@@ -884,7 +884,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                     {row.dot || '—'}
                   </td>
                   <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
-                    <span className="font-mono font-extrabold text-slate-950 bg-[#E7F53D]/45 px-1.5 py-0.5 rounded inline-block">
+                    <span className="font-mono font-extrabold text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5] px-1.5 py-0.5 rounded inline-block">
                       {row.stsPunchNo || '—'}
                     </span>
                   </td>
@@ -931,11 +931,11 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
     );
 
     return (
-      <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+      <div className="hidden print:block min-h-screen bg-[#F5F3FE] p-2.5 text-slate-900">
         {pageStyle}
-        <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+        <div className="flex items-center justify-between gap-3 bg-white border border-[#DCD6FA] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
           <div className="flex items-center gap-2.5">
-            <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+            <div className="bg-[#5742C6] text-white font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
               ORDER RECEIPT
             </div>
             <div>
@@ -953,14 +953,14 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
           </span>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+        <div className="bg-white rounded-2xl border border-[#DCD6FA] overflow-hidden">
           <table
             className={`w-full border-collapse text-slate-800 ${
               isPortrait ? 'text-[6.8px]' : 'text-[8.5px]'
             }`}
           >
             <thead className="[display:table-header-group]">
-              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+              <tr className="bg-[#5742C6] text-white border-b border-slate-400/80">
                 {[
                   'TYRE PUNCH NO',
                   'TYRE SIZE',
@@ -999,7 +999,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                       className={`font-mono font-extrabold px-1.5 py-0.5 rounded inline-block ${
                         isMounted
                           ? 'text-emerald-950 bg-emerald-200/80 border border-emerald-300'
-                          : 'text-slate-950 bg-[#E7F53D]/45'
+                          : 'text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5]'
                       }`}
                     >
                       {row.tyrePunchNo || '—'}
@@ -1019,7 +1019,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                   </td>
                   <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
                     {row.opFleet ? (
-                      <span className="font-mono font-bold text-slate-900 bg-[#F2F6D5] border border-[#dce87a] px-1.5 py-0.5 rounded inline-block">
+                      <span className="font-mono font-bold text-slate-900 bg-[#EAE6FC] border border-[#C6BDF5] px-1.5 py-0.5 rounded inline-block">
                         {row.opFleet}
                       </span>
                     ) : (
@@ -1055,11 +1055,11 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
     ).length;
 
     return (
-      <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+      <div className="hidden print:block min-h-screen bg-[#F5F3FE] p-2.5 text-slate-900">
         {pageStyle}
-        <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+        <div className="flex items-center justify-between gap-3 bg-white border border-[#DCD6FA] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
           <div className="flex items-center gap-2.5">
-            <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+            <div className="bg-[#5742C6] text-white font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
               REPORT &ldquo;B&rdquo;
             </div>
             <div>
@@ -1082,14 +1082,14 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+        <div className="bg-white rounded-2xl border border-[#DCD6FA] overflow-hidden">
           <table
             className={`w-full border-collapse text-slate-800 ${
               isPortrait ? 'text-[6.2px]' : 'text-[8px]'
             }`}
           >
             <thead className="[display:table-header-group]">
-              <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+              <tr className="bg-[#5742C6] text-white border-b border-slate-400/80">
                 {[
                   'Sr No.',
                   'Branch Plant',
@@ -1137,7 +1137,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                       {formatTableDate(row.date)}
                     </td>
                     <td className={`border-b border-slate-200 border-r border-slate-200 ${cellPad} text-center whitespace-nowrap`}>
-                      <span className="font-mono font-extrabold text-slate-950 bg-[#E7F53D]/55 px-1.5 py-0.5 rounded inline-block">
+                      <span className="font-mono font-extrabold text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5] px-1.5 py-0.5 rounded inline-block">
                         {row.fleetNumber || '—'}
                       </span>
                     </td>
@@ -1205,13 +1205,13 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
   const headPad = isPortrait ? 'px-0.5 py-1' : 'px-1.5 py-1.5';
 
   return (
-    <div className="hidden print:block min-h-screen bg-[#F6F8EB] p-2.5 text-slate-900">
+    <div className="hidden print:block min-h-screen bg-[#F5F3FE] p-2.5 text-slate-900">
       {pageStyle}
 
       {/* Top Brand Capsule Header matching live app */}
-      <div className="flex items-center justify-between gap-3 bg-white border border-[#e7ecc4] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
+      <div className="flex items-center justify-between gap-3 bg-white border border-[#DCD6FA] rounded-2xl px-3.5 py-2 mb-2.5 print-avoid-break">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="bg-[#E7F53D] text-slate-950 font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
+          <div className="bg-[#5742C6] text-white font-black tracking-tight text-xs px-3 py-1 rounded-full whitespace-nowrap">
             TYRE REGISTER
           </div>
           <div className="min-w-0">
@@ -1245,14 +1245,14 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
       </div>
 
       {/* Rounded White Table Container matching live app */}
-      <div className="bg-white rounded-2xl border border-[#e7ecc4] overflow-hidden">
+      <div className="bg-white rounded-2xl border border-[#DCD6FA] overflow-hidden">
         <table
           className={`w-full border-collapse text-slate-800 ${
             isPortrait ? 'text-[5.8px]' : 'text-[7.5px]'
           }`}
         >
           <thead className="[display:table-header-group]">
-            <tr className="bg-[#E7F53D] text-slate-950 border-b border-slate-400/80">
+            <tr className="bg-[#5742C6] text-white border-b border-slate-400/80">
               <th
                 className={`border-r border-slate-400/50 ${headPad} text-center font-extrabold tracking-wide whitespace-nowrap`}
               >
@@ -1392,7 +1392,7 @@ export const PrintViews: React.FC<PrintViewsProps> = ({
                             className={`border-r border-slate-300 border-b-2 border-b-slate-400/80 ${cellPad} text-center align-middle bg-white whitespace-nowrap`}
                           >
                             <div
-                              className={`font-mono font-extrabold text-slate-950 bg-[#E7F53D]/65 rounded-md inline-block ${
+                              className={`font-mono font-extrabold text-[#38269C] bg-[#E7E3FC] border border-[#C6BDF5] rounded-md inline-block ${
                                 isPortrait
                                   ? 'text-[5.8px] px-1 py-0.5'
                                   : 'text-[8px] px-1.5 py-0.5'

@@ -65,14 +65,14 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
         aria-expanded={open}
         className={
           variant === 'pill'
-            ? 'soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#fafce8] transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+            ? 'soft-pill inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-slate-800 hover:bg-[#F4F2FE] transition-colors whitespace-nowrap shrink-0 cursor-pointer'
             : 'inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold tracking-wide text-slate-800 hover:bg-slate-50 transition-colors shadow-xs whitespace-nowrap shrink-0 cursor-pointer'
         }
       >
         <Printer
           className={
             variant === 'pill'
-              ? 'w-3.5 h-3.5 text-[#758A00]'
+              ? 'w-3.5 h-3.5 text-[#342293]'
               : 'w-3.5 h-3.5 text-emerald-600'
           }
         />
@@ -87,7 +87,7 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 mt-2 bg-white rounded-xl shadow-xl border border-[#e7ecc4] py-1.5 z-50 ${
+          className={`absolute right-0 mt-2 bg-white rounded-xl shadow-xl border border-[#DCD6FA] py-1.5 z-50 ${
             onPrintAll ? 'w-60' : 'w-52'
           }`}
         >
@@ -100,10 +100,10 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
             type="button"
             role="menuitem"
             onClick={() => handleSelect('landscape', 'single')}
-            className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
+            className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F0EEFE] transition-colors cursor-pointer"
           >
-            <span className="w-8 h-8 rounded-lg bg-[#E7F53D]/45 border border-[#dce87a] flex items-center justify-center shrink-0">
-              <RectangleHorizontal className="w-4 h-4 text-slate-900" />
+            <span className="w-8 h-8 rounded-lg bg-[#E7E3FC] border border-[#C6BDF5] flex items-center justify-center shrink-0">
+              <RectangleHorizontal className="w-4 h-4 text-[#38269C]" />
             </span>
             <div>
               <div className="text-xs font-bold text-slate-900">Landscape</div>
@@ -116,7 +116,7 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
             type="button"
             role="menuitem"
             onClick={() => handleSelect('portrait', 'single')}
-            className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
+            className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F0EEFE] transition-colors cursor-pointer"
           >
             <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4 text-slate-800" />
@@ -139,10 +139,10 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
                 type="button"
                 role="menuitem"
                 onClick={() => handleSelect('landscape', 'all')}
-                className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
+                className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F0EEFE] transition-colors cursor-pointer"
               >
-                <span className="w-8 h-8 rounded-lg bg-[#E7F53D]/45 border border-[#dce87a] flex items-center justify-center shrink-0">
-                  <RectangleHorizontal className="w-4 h-4 text-slate-900" />
+                <span className="w-8 h-8 rounded-lg bg-[#E7E3FC] border border-[#C6BDF5] flex items-center justify-center shrink-0">
+                  <RectangleHorizontal className="w-4 h-4 text-[#38269C]" />
                 </span>
                 <div>
                   <div className="text-xs font-bold text-slate-900">
@@ -157,7 +157,7 @@ export const PrintMenuButton: React.FC<PrintMenuButtonProps> = ({
                 type="button"
                 role="menuitem"
                 onClick={() => handleSelect('portrait', 'all')}
-                className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F7FAE0] transition-colors cursor-pointer"
+                className="w-full px-3 py-2 flex items-center gap-2.5 text-left hover:bg-[#F0EEFE] transition-colors cursor-pointer"
               >
                 <span className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0">
                   <FileText className="w-4 h-4 text-slate-800" />

@@ -175,7 +175,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
       >
         <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <Truck className="w-5 h-5 text-[#758A00]" />
+            <Truck className="w-5 h-5 text-[#342293]" />
             <div>
               <h2
                 id="add-unit-title"
@@ -222,7 +222,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                 value={unitNumber}
                 onChange={(e) => handleUnitNumberChange(e.target.value)}
                 placeholder="e.g. VT-855"
-                className="w-full px-3 py-2 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                className="w-full px-3 py-2 text-sm font-mono uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
               />
             </div>
 
@@ -239,7 +239,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                 value={description}
                 onChange={(e) => handleDescriptionChange(e.target.value)}
                 placeholder="e.g. FLAT BED TRAILER GORICA or PRIME MOVER 6X4"
-                className="w-full px-3 py-2 text-sm uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                className="w-full px-3 py-2 text-sm uppercase bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
               />
             </div>
           </div>
@@ -259,7 +259,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                   setManualOverride(true);
                   setCategory(e.target.value as VehicleCategory);
                 }}
-                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
               >
                 {CATEGORIES.map((c) => (
                   <option key={c} value={c}>
@@ -282,7 +282,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                 min="0"
                 value={odometerKm}
                 onChange={(e) => setOdometerKm(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#b5c60f]"
+                className="w-full px-3 py-2 text-sm font-mono bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-[#5742C6]"
               />
             </div>
           </div>
@@ -312,7 +312,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                     }}
                     className={`flex-1 py-1.5 font-semibold cursor-pointer ${
                       hasFrontAxle
-                        ? 'bg-[#E7F53D] text-slate-950'
+                        ? 'bg-[#5742C6] text-white'
                         : 'text-slate-600 hover:bg-slate-50'
                     }`}
                   >
@@ -326,7 +326,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                     }}
                     className={`flex-1 py-1.5 font-semibold cursor-pointer ${
                       !hasFrontAxle
-                        ? 'bg-[#E7F53D] text-slate-950'
+                        ? 'bg-[#5742C6] text-white'
                         : 'text-slate-600 hover:bg-slate-50'
                     }`}
                   >
@@ -350,7 +350,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                       }}
                       className={`flex-1 py-1.5 font-semibold cursor-pointer ${
                         rearAxleCount === cnt
-                          ? 'bg-[#E7F53D] text-slate-950'
+                          ? 'bg-[#5742C6] text-white'
                           : 'text-slate-600 hover:bg-slate-50'
                       }`}
                     >
@@ -375,7 +375,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                       }}
                       className={`flex-1 py-1.5 font-semibold capitalize cursor-pointer ${
                         rearAxleType === t
-                          ? 'bg-[#E7F53D] text-slate-950'
+                          ? 'bg-[#5742C6] text-white'
                           : 'text-slate-600 hover:bg-slate-50'
                       }`}
                     >
@@ -400,7 +400,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
                       }}
                       className={`flex-1 py-1.5 font-semibold cursor-pointer ${
                         spareCount === sp
-                          ? 'bg-[#E7F53D] text-slate-950'
+                          ? 'bg-[#5742C6] text-white'
                           : 'text-slate-600 hover:bg-slate-50'
                       }`}
                     >
@@ -438,7 +438,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
               <label
                 className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
                   wheelySafeInstalled
-                    ? 'bg-[#F7FAE0] border-[#b5c60f] ring-1 ring-[#b5c60f]/40 shadow-xs'
+                    ? 'bg-[#F0EEFE] border-[#5742C6] ring-1 ring-[#5742C6]/40 shadow-xs'
                     : 'bg-white border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -466,7 +466,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
               <label
                 className={`flex items-center gap-3 p-2.5 rounded-xl border transition-all cursor-pointer select-none ${
                   tpmsInstalled
-                    ? 'bg-[#F7FAE0] border-[#b5c60f] ring-1 ring-[#b5c60f]/40 shadow-xs'
+                    ? 'bg-[#F0EEFE] border-[#5742C6] ring-1 ring-[#5742C6]/40 shadow-xs'
                     : 'bg-white border-slate-200 hover:border-slate-300'
                 }`}
               >
@@ -504,7 +504,7 @@ export const AddUnitModal: React.FC<AddUnitModalProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] cursor-pointer"
+              className="px-4 py-2 text-xs font-bold text-white glass-purple border border-[#A394E4]/70 rounded-lg cursor-pointer"
             >
               {isEditing ? 'Save Changes' : 'Add Unit to Register'}
             </button>

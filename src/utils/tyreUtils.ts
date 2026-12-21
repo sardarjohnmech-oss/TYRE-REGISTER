@@ -387,11 +387,18 @@ export function getActivePositions(config: AxleConfig): TyrePositionKey[] {
   return ALL_POSITION_KEYS.filter((pos) => isPositionActive(config, pos));
 }
 
+function isCalendarYearDot(digits: string): boolean {
+  // 2000–2049 treated as 4-digit calendar year; 1950–1999 treated as 4-digit year
+  // (since YY >= 50 cannot represent a current/near-future 20xx WWYY tyre).
+  // 1900–1949 (e.g. 1926, 1925, 1924) are modern WWYY codes (Week 19 of 2000–2049).
+  return /^20[0-4]\d$/.test(digits) || /^19[5-9]\d$/.test(digits);
+}
+
 export function parseDotValue(raw?: string | number | null): number | null {
   if (raw === null || raw === undefined) return null;
   const digits = String(raw).replace(/\D/g, '');
   if (!digits) return null;
-  if (/^(19|20)\d{2}$/.test(digits)) {
+  if (isCalendarYearDot(digits)) {
     return parseInt(digits, 10);
   }
   if (digits.length === 3 || digits.length === 4) {
@@ -410,7 +417,7 @@ export function formatDotCode(raw?: string | number | null): string {
   if (raw === null || raw === undefined || raw === '') return '—';
   const digits = String(raw).replace(/\D/g, '');
   if (!digits) return String(raw).trim() || '—';
-  if (/^(19|20)\d{2}$/.test(digits)) return digits;
+  if (isCalendarYearDot(digits)) return digits;
   if (digits.length === 3) return `0${digits}`;
   return digits;
 }
@@ -435,8 +442,8 @@ export function getDotExpiryInfo(
 
   const currentYear = referenceDate.getFullYear();
 
-  // 4-digit calendar year (e.g. 2021, 2024, 2026)
-  if (/^(19|20)\d{2}$/.test(digits)) {
+  // 4-digit calendar year (e.g. 2021, 2024, 2026, or vintage 1995)
+  if (isCalendarYearDot(digits)) {
     const year = parseInt(digits, 10);
     const expiryYear = year + DOT_EXPIRY_YEARS;
     const isExpired = year <= currentYear - DOT_EXPIRY_YEARS;
@@ -453,7 +460,7 @@ export function getDotExpiryInfo(
     };
   }
 
-  // Standard 4-digit WWYY (e.g. 3426 -> Week 34 of 2026) or 3-digit WYY (e.g. 526 -> Week 5 of 2026)
+  // Standard 4-digit WWYY (e.g. 1926 -> Week 19 of 2026, 3426 -> Week 34 of 2026) or 3-digit WYY (e.g. 726 -> Week 7 of 2026)
   if (digits.length === 3 || digits.length === 4) {
     const padded = digits.length === 3 ? `0${digits}` : digits;
     const week = parseInt(padded.slice(0, 2), 10);
@@ -1030,11 +1037,10 @@ export function parseDotToYear(raw?: string | number | null): number | null {
   if (raw === null || raw === undefined) return null;
   const digits = String(raw).replace(/\D/g, '');
   if (!digits) return null;
-  // Already a 4-digit calendar year like 2024 or 2026
-  if (/^20\d{2}$/.test(digits)) {
+  if (isCalendarYearDot(digits)) {
     return parseInt(digits, 10);
   }
-  // Standard DOT WWYY (4 digits, e.g., 2226 -> 2026, 4925 -> 2025) or WYY (3 digits, e.g., 526 -> 2026)
+  // Standard DOT WWYY (4 digits, e.g., 1926 -> 2026, 4925 -> 2025) or WYY (3 digits, e.g., 526 -> 2026)
   if (digits.length === 3 || digits.length === 4) {
     const yy = parseInt(digits.slice(-2), 10);
     if (!Number.isNaN(yy)) {

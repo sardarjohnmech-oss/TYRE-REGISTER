@@ -405,7 +405,7 @@ export const ImportFleetModal: React.FC<ImportFleetModalProps> = ({
         {/* Header */}
         <div className="px-5 sm:px-6 py-3.5 sm:py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
-            <FileSpreadsheet className="w-5 h-5 text-[#758A00]" />
+            <FileSpreadsheet className="w-5 h-5 text-[#342293]" />
             <div>
               <h2
                 id="import-fleet-title"
@@ -442,9 +442,9 @@ export const ImportFleetModal: React.FC<ImportFleetModalProps> = ({
                 const file = e.dataTransfer.files?.[0] ?? null;
                 void handleFileSelected(file);
               }}
-              className="flex-1 flex items-center justify-center gap-3 px-4 py-5 rounded-xl border-2 border-dashed border-[#cfe022] bg-[#FAFCE8] hover:bg-[#F3F8C9] transition-colors cursor-pointer text-left"
+              className="flex-1 flex items-center justify-center gap-3 px-4 py-5 rounded-xl border-2 border-dashed border-[#422EB4] bg-[#F4F2FE] hover:bg-[#E5E1FB] transition-colors cursor-pointer text-left"
             >
-              <Upload className="w-5 h-5 text-[#667A00] shrink-0" />
+              <Upload className="w-5 h-5 text-[#38269C] shrink-0" />
               <div>
                 <div className="text-xs font-bold text-slate-900">
                   {fileName ? fileName : 'Click or drop Fleet List file (.xlsx, .xls, .csv)'}
@@ -461,7 +461,7 @@ export const ImportFleetModal: React.FC<ImportFleetModalProps> = ({
               onClick={downloadFleetTemplate}
               className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5 text-[#758A00]" />
+              <Download className="w-3.5 h-3.5 text-[#342293]" />
               Template
             </button>
 
@@ -519,7 +519,7 @@ export const ImportFleetModal: React.FC<ImportFleetModalProps> = ({
                       onClick={() => setMode(val)}
                       className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer border transition-colors ${
                         mode === val
-                          ? 'bg-[#E7F53D] text-slate-950 border-[#cfe022]'
+                          ? 'bg-[#5742C6] text-white border-[#422EB4]'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
                       }`}
                     >
@@ -533,7 +533,7 @@ export const ImportFleetModal: React.FC<ImportFleetModalProps> = ({
               <div className="border border-slate-200 rounded-xl overflow-hidden">
                 <div className="overflow-x-auto max-h-[340px] matrix-scroll">
                   <table className="w-full min-w-[780px] border-collapse text-[11px]">
-                    <thead className="sticky top-0 z-10 bg-[#E7F53D] text-slate-950 border-b border-slate-300">
+                    <thead className="sticky top-0 z-10 glass-purple-head text-white border-b border-[#3D29A6]/60">
                       <tr>
                         <th className="px-2.5 py-2 text-center font-extrabold border-r border-slate-300/70">
                           Unit #
@@ -568,7 +568,7 @@ export const ImportFleetModal: React.FC<ImportFleetModalProps> = ({
                       {parsedRows.map((row) => (
                         <tr
                           key={row.tempId}
-                          className="border-b border-slate-200 last:border-b-0 bg-white hover:bg-[#FCFDEA]"
+                          className="border-b border-slate-200 last:border-b-0 bg-white hover:bg-[#F9F8FF]"
                         >
                           <td className="px-2.5 py-2 text-center font-mono font-bold text-slate-900 border-r border-slate-200 whitespace-nowrap">
                             {row.unitNumber}
@@ -709,7 +709,7 @@ export const ImportFleetModal: React.FC<ImportFleetModalProps> = ({
               (mode === 'append' && newUnitsCount === 0)
             }
             onClick={handleConfirmImport}
-            className="px-4 py-2 text-xs font-bold text-slate-950 bg-[#E7F53D] border border-[#cfe022] rounded-lg hover:bg-[#d8e829] disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            className="px-4 py-2 text-xs font-bold text-white glass-purple border border-[#A394E4]/70 rounded-lg disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
           >
             {mode === 'append'
               ? `Save ${newUnitsCount} New Unit${newUnitsCount === 1 ? '' : 's'}`
