@@ -2,14 +2,14 @@
   "entities": {
     "UserWorkspace": {
       "title": "UserWorkspace",
-      "description": "Root workspace metadata owned strictly by a single authenticated Gmail account. Stores no PII.",
+      "description": "Legacy private root workspace metadata kept intact for safe one-time migration to the shared workspace. Stores no PII.",
       "type": "object",
       "properties": {
         "ownerId": {
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Firebase Auth UID of the workspace owner."
+          "description": "Firebase Auth UID of the legacy workspace owner."
         },
         "sampleLoaded": {
           "type": "boolean",
@@ -17,23 +17,100 @@
         },
         "createdAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the workspace was initialized."
+          "format": "date-time"
         },
         "updatedAt": {
           "type": "string",
-          "format": "date-time",
-          "description": "Server timestamp when the workspace metadata was last updated."
+          "format": "date-time"
         }
       },
       "required": ["ownerId", "createdAt", "updatedAt"]
+    },
+    "SharedWorkspace": {
+      "title": "SharedWorkspace",
+      "description": "Single shared fleet register workspace synced live across all verified team members. Stores no PII.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accessMode": {
+          "type": "string",
+          "enum": ["shared"]
+        },
+        "migratedFromLegacy": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "accessMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Membership marker allowing verified authenticated users to read and update the shared fleet workspace. Stores no PII.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["editor"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "memberId", "role", "joinedAt", "updatedAt"]
     },
     "FleetUnit": {
       "title": "FleetUnit",
       "description": "A single vehicle unit with axle configuration and up to 16 tyre position records.",
       "type": "object",
       "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -43,14 +120,8 @@
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
-        "unitNumber": {
-          "type": "string",
-          "maxLength": 64
-        },
-        "description": {
-          "type": "string",
-          "maxLength": 240
-        },
+        "unitNumber": { "type": "string", "maxLength": 64 },
+        "description": { "type": "string", "maxLength": 240 },
         "category": {
           "type": "string",
           "enum": ["Pickup", "Trailer", "Truck", "Prime Mover", "Bus"]
@@ -59,39 +130,18 @@
           "type": "object",
           "description": "Axle profile configuration for the unit."
         },
-        "lastInspected": {
-          "type": "string",
-          "maxLength": 32
-        },
-        "odometerKm": {
-          "type": "number"
-        },
-        "odometerDate": {
-          "type": "string",
-          "maxLength": 32
-        },
-        "remark": {
-          "type": "string",
-          "maxLength": 1000
-        },
-        "wheelySafeInstalled": {
-          "type": "boolean"
-        },
-        "tpmsInstalled": {
-          "type": "boolean"
-        },
+        "lastInspected": { "type": "string", "maxLength": 32 },
+        "odometerKm": { "type": "number" },
+        "odometerDate": { "type": "string", "maxLength": 32 },
+        "remark": { "type": "string", "maxLength": 1000 },
+        "wheelySafeInstalled": { "type": "boolean" },
+        "tpmsInstalled": { "type": "boolean" },
         "tyres": {
           "type": "object",
           "description": "Bounded map (max 16 keys) of TyrePositionKey to TyreRecord."
         },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": [
         "ownerId",
@@ -111,10 +161,20 @@
     },
     "InventoryReceipt": {
       "title": "InventoryReceipt",
-      "description": "New Tyre Receipt (Report A) line item belonging to a user.",
+      "description": "New Tyre Receipt (Report A) line item.",
       "type": "object",
       "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -162,10 +222,20 @@
     },
     "MountingLog": {
       "title": "MountingLog",
-      "description": "Tyre Mounting & Demounting (Report B) log entry belonging to a user.",
+      "description": "Tyre Mounting & Demounting (Report B) log entry.",
       "type": "object",
       "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -213,10 +283,20 @@
     },
     "OrderReceipt": {
       "title": "OrderReceipt",
-      "description": "New Tyre Order Receipt line item belonging to a user.",
+      "description": "New Tyre Order Receipt line item.",
       "type": "object",
       "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
         "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedBy": {
           "type": "string",
           "maxLength": 128,
           "pattern": "^[a-zA-Z0-9_\\-]+$"
@@ -256,25 +336,49 @@
     }
   },
   "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/SharedWorkspace" },
+      "description": "Shared live fleet register workspace root (fleet-main). Zero PII."
+    },
+    "/workspaces/{workspaceId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Verified team members participating in the shared fleet register workspace. Zero PII."
+    },
+    "/workspaces/{workspaceId}/units/{unitId}": {
+      "schema": { "$ref": "#/entities/FleetUnit" },
+      "description": "Shared Fleet Register vehicle units synced live across all team users."
+    },
+    "/workspaces/{workspaceId}/inventory/{rowId}": {
+      "schema": { "$ref": "#/entities/InventoryReceipt" },
+      "description": "Shared New Tyre Receipt (Report A) records synced live across all team users."
+    },
+    "/workspaces/{workspaceId}/mounting/{rowId}": {
+      "schema": { "$ref": "#/entities/MountingLog" },
+      "description": "Shared Tyre Mounting & Demounting (Report B) logs synced live across all team users."
+    },
+    "/workspaces/{workspaceId}/orders/{rowId}": {
+      "schema": { "$ref": "#/entities/OrderReceipt" },
+      "description": "Shared New Tyre Order Receipt records synced live across all team users."
+    },
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserWorkspace" },
-      "description": "Private root workspace document for an authenticated user (zero PII)."
+      "description": "Legacy private root workspace kept for safe migration."
     },
     "/users/{userId}/units/{unitId}": {
       "schema": { "$ref": "#/entities/FleetUnit" },
-      "description": "Fleet Register vehicle units owned exclusively by userId."
+      "description": "Legacy private Fleet Register units owned exclusively by userId."
     },
     "/users/{userId}/inventory/{rowId}": {
       "schema": { "$ref": "#/entities/InventoryReceipt" },
-      "description": "New Tyre Receipt (Report A) records owned exclusively by userId."
+      "description": "Legacy private Inventory Receipt records owned exclusively by userId."
     },
     "/users/{userId}/mounting/{rowId}": {
       "schema": { "$ref": "#/entities/MountingLog" },
-      "description": "Tyre Mounting & Demounting (Report B) logs owned exclusively by userId."
+      "description": "Legacy private Mounting Log records owned exclusively by userId."
     },
     "/users/{userId}/orders/{rowId}": {
       "schema": { "$ref": "#/entities/OrderReceipt" },
-      "description": "New Tyre Order Receipt records owned exclusively by userId."
+      "description": "Legacy private Order Receipt records owned exclusively by userId."
     }
   }
 }

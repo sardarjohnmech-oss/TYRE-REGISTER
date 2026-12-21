@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   getDocsFromServer,
   limit,
   query,
@@ -21,6 +22,7 @@ import {
 
 const BATCH_LIMIT = 400;
 
+export const SHARED_WORKSPACE_ID = 'fleet-main';
 export type SyncCollectionName = 'units' | 'inventory' | 'mounting' | 'orders';
 
 function isConflictError(error: unknown): boolean {
@@ -38,55 +40,163 @@ function isConflictError(error: unknown): boolean {
   );
 }
 
-export async function ensureUserWorkspace(uid: string): Promise<boolean> {
-  const ref = doc(db, 'users', uid);
-  const path = `users/${uid}`;
+/**
+ * Ensures the shared team workspace ('fleet-main') and the current verified user's
+ * membership doc exist. Safe for concurrent first-time sign-ins by multiple users.
+ */
+export async function ensureSharedWorkspace(uid: string): Promise<void> {
+  const wsRef = doc(db, 'workspaces', SHARED_WORKSPACE_ID);
+  const wsPath = `workspaces/${SHARED_WORKSPACE_ID}`;
+  const memberRef = doc(
+    db,
+    'workspaces',
+    SHARED_WORKSPACE_ID,
+    'members',
+    uid
+  );
+  const memberPath = `workspaces/${SHARED_WORKSPACE_ID}/members/${uid}`;
+
   try {
-    const snap = await getDoc(ref);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        ownerId: uid,
-        sampleLoaded: false,
-        createdAt: serverTimestamp(),
+    const wsSnap = await getDoc(wsRef);
+    if (!wsSnap.exists()) {
+      try {
+        await setDoc(wsRef, {
+          workspaceId: SHARED_WORKSPACE_ID,
+          ownerId: uid,
+          accessMode: 'shared',
+          migratedFromLegacy: false,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (createErr) {
+        if (isQuotaExceededError(createErr)) throw createErr;
+        // Another user may have created the shared workspace at the exact same moment
+        const recheck = await getDoc(wsRef);
+        if (!recheck.exists()) throw createErr;
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, wsPath);
+  }
+
+  try {
+    const memSnap = await getDoc(memberRef);
+    if (!memSnap.exists()) {
+      await setDoc(memberRef, {
+        workspaceId: SHARED_WORKSPACE_ID,
+        memberId: uid,
+        role: 'editor',
+        joinedAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-      return true;
     }
-    return false;
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, path);
+    handleFirestoreError(error, OperationType.WRITE, memberPath);
   }
 }
 
-export async function markWorkspaceSampleLoaded(uid: string): Promise<void> {
-  const ref = doc(db, 'users', uid);
-  const path = `users/${uid}`;
+export async function markSharedWorkspaceMigrated(): Promise<void> {
+  const wsRef = doc(db, 'workspaces', SHARED_WORKSPACE_ID);
   try {
-    const batch = writeBatch(db);
-    batch.update(ref, {
-      sampleLoaded: true,
+    await updateDoc(wsRef, {
+      migratedFromLegacy: true,
       updatedAt: serverTimestamp(),
     });
-    await batch.commit();
+  } catch {
+    // Non-fatal metadata flag update
+  }
+}
+
+export interface LegacyWorkspaceData<U, I, M, O> {
+  units: U[];
+  inventory: I[];
+  mounting: M[];
+  orders: O[];
+}
+
+/**
+ * Checks whether the current user has previously saved private workspace data
+ * under /users/{uid}/... so it can be migrated safely to the shared live workspace
+ * with zero data loss. Costs only 1 read when no legacy workspace exists.
+ */
+export async function fetchLegacyUserData<U, I, M, O>(
+  uid: string,
+  unitsLimit: number,
+  reportLimit: number
+): Promise<LegacyWorkspaceData<U, I, M, O> | null> {
+  try {
+    const rootSnap = await getDoc(doc(db, 'users', uid));
+    if (!rootSnap.exists()) {
+      return null;
+    }
+    const [uSnap, iSnap, mSnap, oSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, 'users', uid, 'units'),
+          where('ownerId', '==', uid),
+          limit(unitsLimit)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'users', uid, 'inventory'),
+          where('ownerId', '==', uid),
+          limit(reportLimit)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'users', uid, 'mounting'),
+          where('ownerId', '==', uid),
+          limit(reportLimit)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'users', uid, 'orders'),
+          where('ownerId', '==', uid),
+          limit(reportLimit)
+        )
+      ),
+    ]);
+
+    const units = uSnap.docs.map((d) => d.data() as U);
+    const inventory = iSnap.docs.map((d) => d.data() as I);
+    const mounting = mSnap.docs.map((d) => d.data() as M);
+    const orders = oSnap.docs.map((d) => d.data() as O);
+
+    if (
+      units.length === 0 &&
+      inventory.length === 0 &&
+      mounting.length === 0 &&
+      orders.length === 0
+    ) {
+      return null;
+    }
+
+    return { units, inventory, mounting, orders };
   } catch (error) {
-    handleFirestoreError(error, OperationType.UPDATE, path);
+    if (isQuotaExceededError(error)) {
+      throw error;
+    }
+    console.warn('Legacy workspace check skipped:', error);
+    return null;
   }
 }
 
 /**
- * Manual server fetch (only invoked on explicit user click of "Sync now")
- * to guarantee fresh server state on any device.
+ * Manual server fetch (invoked on "Sync Now" or after a concurrent edit collision)
+ * to guarantee fresh server state across all users and devices.
  */
-export async function fetchCollectionFromServer<T>(
-  uid: string,
+export async function fetchSharedCollectionFromServer<T>(
   subcollection: SyncCollectionName,
   maxDocs: number
 ): Promise<T[]> {
-  const colPath = `users/${uid}/${subcollection}`;
+  const colPath = `workspaces/${SHARED_WORKSPACE_ID}/${subcollection}`;
   try {
     const q = query(
-      collection(db, 'users', uid, subcollection),
-      where('ownerId', '==', uid),
+      collection(db, 'workspaces', SHARED_WORKSPACE_ID, subcollection),
+      where('workspaceId', '==', SHARED_WORKSPACE_ID),
       limit(maxDocs)
     );
     const snap = await getDocsFromServer(q);
@@ -98,19 +208,19 @@ export async function fetchCollectionFromServer<T>(
 
 /**
  * Computes a minimal diff between previous and next sanitized maps and writes
- * only created, modified, or deleted docs in chunked batches (max 400 ops).
- * Uses `update` on existing documents so immutable `createdAt`/`ownerId`/`id` remain intact.
- * Includes a safe per-doc conflict fallback for concurrent multi-device edits/deletes.
+ * only created, modified, or deleted docs in chunked batches (max 400 ops) to the
+ * shared team workspace. Preserves original creator `ownerId` and records `updatedBy`
+ * for every edit so any team member can update any record seamlessly.
  */
-export async function syncCollectionDiff<T extends { id: string }>(
+export async function syncSharedCollectionDiff<T extends { id: string }>(
   uid: string,
   subcollection: SyncCollectionName,
   prevJsonMap: Map<string, string>,
   nextItems: T[],
   sanitize: (item: T) => Record<string, unknown> & { id: string }
 ): Promise<Map<string, string>> {
-  const colPath = `users/${uid}/${subcollection}`;
-  const colRef = collection(db, 'users', uid, subcollection);
+  const colPath = `workspaces/${SHARED_WORKSPACE_ID}/${subcollection}`;
+  const colRef = collection(db, 'workspaces', SHARED_WORKSPACE_ID, subcollection);
 
   const nextJsonMap = new Map<string, string>();
   const ops: Array<
@@ -176,13 +286,16 @@ export async function syncCollectionDiff<T extends { id: string }>(
         if (op.kind === 'create') {
           batch.set(ref, {
             ...op.payload,
+            workspaceId: SHARED_WORKSPACE_ID,
             ownerId: uid,
+            updatedBy: uid,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           });
         } else if (op.kind === 'update') {
           batch.update(ref, {
             ...op.mutable,
+            updatedBy: uid,
             updatedAt: serverTimestamp(),
           });
         } else {
@@ -195,8 +308,8 @@ export async function syncCollectionDiff<T extends { id: string }>(
         if (isQuotaExceededError(batchErr) || !isConflictError(batchErr)) {
           throw batchErr;
         }
-        // Multi-device conflict fallback: reconcile each doc against server existence
-        await ensureUserWorkspace(uid);
+        // Multi-user / multi-device conflict fallback: reconcile each doc against server existence
+        await ensureSharedWorkspace(uid);
         for (const op of chunk) {
           const ref = doc(colRef, op.id);
           if (op.kind === 'delete') {
@@ -209,12 +322,15 @@ export async function syncCollectionDiff<T extends { id: string }>(
             if (snap.exists()) {
               await updateDoc(ref, {
                 ...op.mutable,
+                updatedBy: uid,
                 updatedAt: serverTimestamp(),
               });
             } else {
               await setDoc(ref, {
                 ...op.payload,
+                workspaceId: SHARED_WORKSPACE_ID,
                 ownerId: uid,
+                updatedBy: uid,
                 createdAt: serverTimestamp(),
                 updatedAt: serverTimestamp(),
               });

@@ -186,7 +186,7 @@ export const AccountBar: React.FC<AccountBarProps> = ({
           <button
             type="button"
             onClick={() => setActivityOpen((open) => !open)}
-            title="View live multi-device sync monitor & recent updates"
+            title="View live shared workspace monitor & recent updates"
             className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-bold transition cursor-pointer shrink-0 ${statusMeta.pillClass}`}
           >
             <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dotClass}`} />
@@ -260,7 +260,7 @@ export const AccountBar: React.FC<AccountBarProps> = ({
             <div className="flex items-center gap-2">
               <Activity className="w-3.5 h-3.5" />
               <span className="text-xs font-extrabold tracking-wide uppercase">
-                Live Device Monitor
+                Live Shared Monitor
               </span>
             </div>
             <span className="text-[10px] font-mono text-white/90">
@@ -306,8 +306,8 @@ export const AccountBar: React.FC<AccountBarProps> = ({
           <div className="max-h-60 overflow-y-auto matrix-scroll divide-y divide-slate-100">
             {recentEvents.length === 0 ? (
               <div className="px-4 py-5 text-center text-xs text-slate-500">
-                Listening live across all devices signed in to this Gmail
-                account. Any edit made on another device appears here instantly.
+                Listening live across all signed-in users and devices. Any
+                update made anywhere appears here instantly with the same data.
               </div>
             ) : (
               recentEvents.map((ev) => (
@@ -332,7 +332,9 @@ export const AccountBar: React.FC<AccountBarProps> = ({
                     </div>
                     <div className="text-[10px] text-slate-500 mt-0.5">
                       {ev.action}
-                      {ev.source === 'remote' ? ' from another device' : ' to cloud'}
+                      {ev.source === 'remote'
+                        ? ' live from another user / device'
+                        : ' to shared cloud'}
                     </div>
                   </div>
                   <span className="text-[10px] font-mono text-slate-400 shrink-0">

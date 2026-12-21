@@ -61,10 +61,13 @@ import {
 
 import { auth, db, signOutUser } from './firebase';
 import {
-  ensureUserWorkspace,
-  fetchCollectionFromServer,
-  markWorkspaceSampleLoaded,
-  syncCollectionDiff,
+  LegacyWorkspaceData,
+  SHARED_WORKSPACE_ID,
+  ensureSharedWorkspace,
+  fetchLegacyUserData,
+  fetchSharedCollectionFromServer,
+  markSharedWorkspaceMigrated,
+  syncSharedCollectionDiff,
 } from './services/firestoreSync';
 import {
   OperationType,
@@ -175,6 +178,15 @@ export default function App() {
   const [fatalError, setFatalError] = useState<Error | null>(null);
   const [emptyPromptDismissed, setEmptyPromptDismissed] = useState(false);
   const [seedingCloud, setSeedingCloud] = useState(false);
+  const [legacyDataAvailable, setLegacyDataAvailable] = useState<
+    LegacyWorkspaceData<
+      FleetUnit,
+      NewTyreReceiptRow,
+      MountingLogRow,
+      OrderReceiptRow
+    > | null
+  >(null);
+  const [migratingLegacy, setMigratingLegacy] = useState(false);
 
   const [units, setUnits] = useState<FleetUnit[]>([]);
   const [inventoryRows, setInventoryRows] = useState<NewTyreReceiptRow[]>([]);
@@ -221,6 +233,13 @@ export default function App() {
     mounting: false,
     orders: false,
   });
+  const pendingRemoteWhileDirtyRef = useRef({
+    units: false,
+    inventory: false,
+    mounting: false,
+    orders: false,
+  });
+  const legacyCheckedForUidRef = useRef<string | null>(null);
   const saveTimerRef = useRef<number | null>(null);
   const workspaceReadyRef = useRef<Promise<unknown> | null>(null);
   const liveInitRef = useRef({
@@ -332,18 +351,19 @@ export default function App() {
       const savedEvents: LiveActivityEvent[] = [];
 
       try {
-        // Ensure workspace root doc exists before any create rule check
+        // Ensure shared workspace + member doc exist before any create/update rule check
         if (workspaceReadyRef.current) {
           await workspaceReadyRef.current;
         } else {
-          await ensureUserWorkspace(uid);
+          await ensureSharedWorkspace(uid);
         }
 
         const tasks: Promise<void>[] = [];
+        const resyncKeys: Array<'units' | 'inventory' | 'mounting' | 'orders'> = [];
         if (saveUnits) {
           const snapshotItems = unitsRef.current;
           tasks.push(
-            syncCollectionDiff(
+            syncSharedCollectionDiff(
               uid,
               'units',
               syncedUnitsRef.current,
@@ -354,6 +374,10 @@ export default function App() {
                 syncedUnitsRef.current = nextMap;
                 if (mutVerRef.current.units === startVer.units) {
                   dirtyUnitsRef.current = false;
+                  if (pendingRemoteWhileDirtyRef.current.units) {
+                    pendingRemoteWhileDirtyRef.current.units = false;
+                    resyncKeys.push('units');
+                  }
                 }
                 savedEvents.push({
                   id: `local-units-${Date.now()}-${Math.random()}`,
@@ -372,7 +396,7 @@ export default function App() {
         if (saveInv) {
           const snapshotItems = inventoryRef.current;
           tasks.push(
-            syncCollectionDiff(
+            syncSharedCollectionDiff(
               uid,
               'inventory',
               syncedInventoryRef.current,
@@ -383,6 +407,10 @@ export default function App() {
                 syncedInventoryRef.current = nextMap;
                 if (mutVerRef.current.inventory === startVer.inventory) {
                   dirtyInventoryRef.current = false;
+                  if (pendingRemoteWhileDirtyRef.current.inventory) {
+                    pendingRemoteWhileDirtyRef.current.inventory = false;
+                    resyncKeys.push('inventory');
+                  }
                 }
                 savedEvents.push({
                   id: `local-inv-${Date.now()}-${Math.random()}`,
@@ -401,7 +429,7 @@ export default function App() {
         if (saveMnt) {
           const snapshotItems = mountingRef.current;
           tasks.push(
-            syncCollectionDiff(
+            syncSharedCollectionDiff(
               uid,
               'mounting',
               syncedMountingRef.current,
@@ -412,6 +440,10 @@ export default function App() {
                 syncedMountingRef.current = nextMap;
                 if (mutVerRef.current.mounting === startVer.mounting) {
                   dirtyMountingRef.current = false;
+                  if (pendingRemoteWhileDirtyRef.current.mounting) {
+                    pendingRemoteWhileDirtyRef.current.mounting = false;
+                    resyncKeys.push('mounting');
+                  }
                 }
                 savedEvents.push({
                   id: `local-mnt-${Date.now()}-${Math.random()}`,
@@ -430,7 +462,7 @@ export default function App() {
         if (saveOrd) {
           const snapshotItems = ordersRef.current;
           tasks.push(
-            syncCollectionDiff(
+            syncSharedCollectionDiff(
               uid,
               'orders',
               syncedOrdersRef.current,
@@ -441,6 +473,10 @@ export default function App() {
                 syncedOrdersRef.current = nextMap;
                 if (mutVerRef.current.orders === startVer.orders) {
                   dirtyOrdersRef.current = false;
+                  if (pendingRemoteWhileDirtyRef.current.orders) {
+                    pendingRemoteWhileDirtyRef.current.orders = false;
+                    resyncKeys.push('orders');
+                  }
                 }
                 savedEvents.push({
                   id: `local-ord-${Date.now()}-${Math.random()}`,
@@ -462,6 +498,63 @@ export default function App() {
         setLastSyncedAt(new Date());
         if (savedEvents.length > 0) {
           pushActivityEvents(savedEvents);
+        }
+
+        // Reconcile any collection that received a remote update while our save was in flight
+        if (resyncKeys.length > 0) {
+          await Promise.all(
+            resyncKeys.map(async (key) => {
+              if (key === 'units' && !dirtyUnitsRef.current) {
+                const fresh = sortUnits(
+                  await fetchSharedCollectionFromServer<FleetUnit>(
+                    'units',
+                    UNITS_LIMIT
+                  )
+                );
+                syncedUnitsRef.current = buildJsonMap(
+                  fresh,
+                  sanitizeFleetUnitPayload
+                );
+                setUnits(fresh);
+              } else if (key === 'inventory' && !dirtyInventoryRef.current) {
+                const fresh = sortBySrNo(
+                  await fetchSharedCollectionFromServer<NewTyreReceiptRow>(
+                    'inventory',
+                    REPORT_LIMIT
+                  )
+                );
+                syncedInventoryRef.current = buildJsonMap(
+                  fresh,
+                  sanitizeInventoryPayload
+                );
+                setInventoryRows(fresh);
+              } else if (key === 'mounting' && !dirtyMountingRef.current) {
+                const fresh = sortBySrNo(
+                  await fetchSharedCollectionFromServer<MountingLogRow>(
+                    'mounting',
+                    REPORT_LIMIT
+                  )
+                );
+                syncedMountingRef.current = buildJsonMap(
+                  fresh,
+                  sanitizeMountingPayload
+                );
+                setMountingRows(fresh);
+              } else if (key === 'orders' && !dirtyOrdersRef.current) {
+                const fresh = sortOrders(
+                  await fetchSharedCollectionFromServer<OrderReceiptRow>(
+                    'orders',
+                    REPORT_LIMIT
+                  )
+                );
+                syncedOrdersRef.current = buildJsonMap(
+                  fresh,
+                  sanitizeOrderReceiptPayload
+                );
+                setOrderReceiptRows(fresh);
+              }
+            })
+          );
         }
 
         // If user edited again while the batch was in flight, schedule another flush
@@ -571,7 +664,8 @@ export default function App() {
     }
   }, [orderReceiptRows, offlineMode, user]);
 
-  // Live Firestore subscriptions scoped strictly to signed-in user's UID
+  // Live Firestore subscriptions on the shared team workspace ('fleet-main')
+  // so every verified user sees and edits the exact same live registered data.
   const activeUid = user?.emailVerified ? user.uid : null;
   useEffect(() => {
     if (!authReady || !activeUid) {
@@ -589,13 +683,21 @@ export default function App() {
         mounting: false,
         orders: false,
       };
+      pendingRemoteWhileDirtyRef.current = {
+        units: false,
+        inventory: false,
+        mounting: false,
+        orders: false,
+      };
       liveInitRef.current = {
         units: false,
         inventory: false,
         mounting: false,
         orders: false,
       };
+      legacyCheckedForUidRef.current = null;
       workspaceReadyRef.current = null;
+      setLegacyDataAvailable(null);
       if (!offlineMode) {
         setUnits([]);
         setInventoryRows([]);
@@ -620,8 +722,9 @@ export default function App() {
     setQuotaNotice(null);
     setEmptyPromptDismissed(false);
     setRecentEvents([]);
+    setLegacyDataAvailable(null);
 
-    // Clear previous account data immediately on switch
+    // Clear previous account state immediately on switch
     setUnits([]);
     setInventoryRows([]);
     setMountingRows([]);
@@ -630,6 +733,12 @@ export default function App() {
     syncedInventoryRef.current = new Map();
     syncedMountingRef.current = new Map();
     syncedOrdersRef.current = new Map();
+    pendingRemoteWhileDirtyRef.current = {
+      units: false,
+      inventory: false,
+      mounting: false,
+      orders: false,
+    };
     liveInitRef.current = {
       units: false,
       inventory: false,
@@ -644,6 +753,12 @@ export default function App() {
     };
 
     const loaded = {
+      units: false,
+      inventory: false,
+      mounting: false,
+      orders: false,
+    };
+    const serverLoaded = {
       units: false,
       inventory: false,
       mounting: false,
@@ -668,10 +783,110 @@ export default function App() {
       setSyncState(anyCached ? 'cached' : 'live');
     };
 
+    const maybeCheckLegacyMigration = async () => {
+      if (
+        cancelled ||
+        legacyCheckedForUidRef.current === activeUid ||
+        !serverLoaded.units ||
+        !serverLoaded.inventory ||
+        !serverLoaded.mounting ||
+        !serverLoaded.orders
+      ) {
+        return;
+      }
+      legacyCheckedForUidRef.current = activeUid;
+      try {
+        const legacy = await fetchLegacyUserData<
+          FleetUnit,
+          NewTyreReceiptRow,
+          MountingLogRow,
+          OrderReceiptRow
+        >(activeUid, UNITS_LIMIT, REPORT_LIMIT);
+        if (cancelled || !legacy) return;
+
+        const sharedEmpty =
+          unitsRef.current.length === 0 &&
+          inventoryRef.current.length === 0 &&
+          mountingRef.current.length === 0 &&
+          ordersRef.current.length === 0;
+
+        if (sharedEmpty) {
+          // Zero-data-loss automatic migration into shared live workspace
+          const nextUnits = sortUnits(legacy.units);
+          const nextInv = sortBySrNo(legacy.inventory);
+          const nextMnt = sortBySrNo(legacy.mounting);
+          const nextOrd = sortOrders(legacy.orders);
+
+          dirtyUnitsRef.current = nextUnits.length > 0;
+          dirtyInventoryRef.current = nextInv.length > 0;
+          dirtyMountingRef.current = nextMnt.length > 0;
+          dirtyOrdersRef.current = nextOrd.length > 0;
+          mutVerRef.current.units += 1;
+          mutVerRef.current.inventory += 1;
+          mutVerRef.current.mounting += 1;
+          mutVerRef.current.orders += 1;
+
+          unitsRef.current = nextUnits;
+          inventoryRef.current = nextInv;
+          mountingRef.current = nextMnt;
+          ordersRef.current = nextOrd;
+          setUnits(nextUnits);
+          setInventoryRows(nextInv);
+          setMountingRows(nextMnt);
+          setOrderReceiptRows(nextOrd);
+          setEmptyPromptDismissed(true);
+
+          await flushPendingCloudSaves(activeUid);
+          await markSharedWorkspaceMigrated();
+          if (!cancelled) {
+            setImportNotice(
+              `Shared live sync enabled: migrated your registered data (${nextUnits.length} units · ${nextInv.length} receipts · ${nextMnt.length} mounts · ${nextOrd.length} orders) so all users see the exact same live data.`
+            );
+            window.setTimeout(() => {
+              setImportNotice((curr) =>
+                curr && curr.startsWith('Shared live sync enabled:') ? null : curr
+              );
+            }, 8000);
+          }
+        } else {
+          // Shared workspace already has records; offer safe one-click merge for any legacy records
+          const sharedUnitIds = new Set(unitsRef.current.map((u) => u.id));
+          const sharedInvIds = new Set(inventoryRef.current.map((r) => r.id));
+          const sharedMntIds = new Set(mountingRef.current.map((r) => r.id));
+          const sharedOrdIds = new Set(ordersRef.current.map((r) => r.id));
+          const hasMissing =
+            legacy.units.some((u) => !sharedUnitIds.has(u.id)) ||
+            legacy.inventory.some((r) => !sharedInvIds.has(r.id)) ||
+            legacy.mounting.some((r) => !sharedMntIds.has(r.id)) ||
+            legacy.orders.some((r) => !sharedOrdIds.has(r.id));
+
+          const unitJsonDiff = legacy.units.some((lu) => {
+            const su = unitsRef.current.find((x) => x.id === lu.id);
+            if (!su) return true;
+            return (
+              JSON.stringify(sanitizeFleetUnitPayload(lu)) !==
+              JSON.stringify(sanitizeFleetUnitPayload(su))
+            );
+          });
+
+          if (hasMissing || unitJsonDiff) {
+            setLegacyDataAvailable(legacy);
+          }
+        }
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          setQuotaNotice(
+            'Free daily database read quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+          );
+        }
+      }
+    };
+
     const markLoaded = (key: keyof typeof loaded, fromCache: boolean) => {
       loaded[key] = true;
       fromCacheRef.current[key] = fromCache;
       if (!fromCache) {
+        serverLoaded[key] = true;
         setLastSyncedAt(new Date());
       }
       if (
@@ -683,13 +898,19 @@ export default function App() {
       ) {
         setCloudLoading(false);
         updateOverallConnection();
+        if (!fromCache) {
+          void maybeCheckLegacyMigration();
+        }
       }
     };
 
     const recordRemoteChanges = <T extends Record<string, unknown>>(
       key: keyof typeof loaded,
       collectionLabel: string,
-      changes: Array<{ type: 'added' | 'modified' | 'removed'; doc: { id: string; data: () => unknown } }>,
+      changes: Array<{
+        type: 'added' | 'modified' | 'removed';
+        doc: { id: string; data: () => unknown };
+      }>,
       labelOf: (item: T, id: string) => string
     ) => {
       if (!liveInitRef.current[key]) {
@@ -723,7 +944,7 @@ export default function App() {
       const first = events[0];
       if (first) {
         setImportNotice(
-          `Live update (${first.collectionLabel}): ${first.itemLabel} ${first.action.toLowerCase()} from another device.`
+          `Live update (${first.collectionLabel}): ${first.itemLabel} ${first.action.toLowerCase()} by another user / device.`
         );
         window.setTimeout(() => {
           setImportNotice((curr) =>
@@ -752,192 +973,222 @@ export default function App() {
       setCloudLoading(false);
     };
 
-    // Ensure workspace exists in parallel (never blocks live snapshot listeners from attaching)
-    const wsPromise = ensureUserWorkspace(activeUid).catch((err) => {
-      if (!cancelled) {
-        if (isQuotaExceededError(err)) {
-          setQuotaNotice(
-            'Free daily database quota exceeded. Quota resets tomorrow at midnight Pacific time.'
-          );
-        } else {
-          const msg = err instanceof Error ? err.message : String(err);
-          console.error('Workspace init error:', msg);
-          setSyncError(
-            'Could not initialize cloud workspace. Check internet connection and tap Retry Sync.'
-          );
+    // Ensure shared workspace + member registration exist BEFORE attaching list listeners
+    // so Firestore security rule `isSharedMember('fleet-main')` passes immediately.
+    const initSharedListeners = async () => {
+      const wsPromise = ensureSharedWorkspace(activeUid);
+      workspaceReadyRef.current = wsPromise;
+      try {
+        await wsPromise;
+      } catch (err) {
+        if (!cancelled) {
+          if (isQuotaExceededError(err)) {
+            setQuotaNotice(
+              'Free daily database quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+            );
+          } else {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error('Shared workspace init error:', msg);
+            setSyncError(
+              'Could not join shared live workspace. Check internet connection and tap Retry Sync.'
+            );
+          }
           setSyncState('error');
+          setCloudLoading(false);
         }
+        return;
       }
-    });
-    workspaceReadyRef.current = wsPromise;
 
-    // Attach all 4 real-time listeners immediately with metadata tracking
-    const unitsPath = `users/${activeUid}/units`;
-    unsubs.push(
-      onSnapshot(
-        query(
-          collection(db, 'users', activeUid, 'units'),
-          where('ownerId', '==', activeUid),
-          limit(UNITS_LIMIT)
-        ),
-        { includeMetadataChanges: true },
-        (snap) => {
-          if (cancelled) return;
-          if (snap.metadata.hasPendingWrites) {
-            setSyncState('saving');
-            return;
-          }
-          if (dirtyUnitsRef.current || inFlightRef.current.units) {
+      if (cancelled) return;
+
+      const unitsPath = `workspaces/${SHARED_WORKSPACE_ID}/units`;
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'workspaces', SHARED_WORKSPACE_ID, 'units'),
+            where('workspaceId', '==', SHARED_WORKSPACE_ID),
+            limit(UNITS_LIMIT)
+          ),
+          { includeMetadataChanges: true },
+          (snap) => {
+            if (cancelled) return;
+            if (snap.metadata.hasPendingWrites) {
+              setSyncState('saving');
+              return;
+            }
+            if (dirtyUnitsRef.current || inFlightRef.current.units) {
+              if (!snap.metadata.fromCache) {
+                pendingRemoteWhileDirtyRef.current.units = true;
+              }
+              markLoaded('units', snap.metadata.fromCache);
+              return;
+            }
+            const items = sortUnits(snap.docs.map((d) => d.data() as FleetUnit));
+            syncedUnitsRef.current = buildJsonMap(
+              items,
+              sanitizeFleetUnitPayload
+            );
+            unitsRef.current = items;
+            setUnits(items);
+            if (!snap.metadata.fromCache) {
+              setSyncError(null);
+              recordRemoteChanges<Record<string, unknown>>(
+                'units',
+                'Register',
+                snap.docChanges(),
+                (d, id) => String(d.unitNumber || id)
+              );
+            }
             markLoaded('units', snap.metadata.fromCache);
-            return;
-          }
-          const items = sortUnits(snap.docs.map((d) => d.data() as FleetUnit));
-          syncedUnitsRef.current = buildJsonMap(items, sanitizeFleetUnitPayload);
-          setUnits(items);
-          if (!snap.metadata.fromCache) {
-            setSyncError(null);
-            recordRemoteChanges<Record<string, unknown>>(
-              'units',
-              'Register',
-              snap.docChanges(),
-              (d, id) => String(d.unitNumber || id)
-            );
-          }
-          markLoaded('units', snap.metadata.fromCache);
-          updateOverallConnection();
-        },
-        (err) => handleSnapshotErr(unitsPath, err)
-      )
-    );
+            updateOverallConnection();
+          },
+          (err) => handleSnapshotErr(unitsPath, err)
+        )
+      );
 
-    const invPath = `users/${activeUid}/inventory`;
-    unsubs.push(
-      onSnapshot(
-        query(
-          collection(db, 'users', activeUid, 'inventory'),
-          where('ownerId', '==', activeUid),
-          limit(REPORT_LIMIT)
-        ),
-        { includeMetadataChanges: true },
-        (snap) => {
-          if (cancelled) return;
-          if (snap.metadata.hasPendingWrites) {
-            setSyncState('saving');
-            return;
-          }
-          if (dirtyInventoryRef.current || inFlightRef.current.inventory) {
+      const invPath = `workspaces/${SHARED_WORKSPACE_ID}/inventory`;
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'workspaces', SHARED_WORKSPACE_ID, 'inventory'),
+            where('workspaceId', '==', SHARED_WORKSPACE_ID),
+            limit(REPORT_LIMIT)
+          ),
+          { includeMetadataChanges: true },
+          (snap) => {
+            if (cancelled) return;
+            if (snap.metadata.hasPendingWrites) {
+              setSyncState('saving');
+              return;
+            }
+            if (dirtyInventoryRef.current || inFlightRef.current.inventory) {
+              if (!snap.metadata.fromCache) {
+                pendingRemoteWhileDirtyRef.current.inventory = true;
+              }
+              markLoaded('inventory', snap.metadata.fromCache);
+              return;
+            }
+            const items = sortBySrNo(
+              snap.docs.map((d) => d.data() as NewTyreReceiptRow)
+            );
+            syncedInventoryRef.current = buildJsonMap(
+              items,
+              sanitizeInventoryPayload
+            );
+            inventoryRef.current = items;
+            setInventoryRows(items);
+            if (!snap.metadata.fromCache) {
+              setSyncError(null);
+              recordRemoteChanges<Record<string, unknown>>(
+                'inventory',
+                'Receipt A',
+                snap.docChanges(),
+                (d, id) => String(d.stsPunchNo || id)
+              );
+            }
             markLoaded('inventory', snap.metadata.fromCache);
-            return;
-          }
-          const items = sortBySrNo(
-            snap.docs.map((d) => d.data() as NewTyreReceiptRow)
-          );
-          syncedInventoryRef.current = buildJsonMap(
-            items,
-            sanitizeInventoryPayload
-          );
-          setInventoryRows(items);
-          if (!snap.metadata.fromCache) {
-            setSyncError(null);
-            recordRemoteChanges<Record<string, unknown>>(
-              'inventory',
-              'Receipt A',
-              snap.docChanges(),
-              (d, id) => String(d.stsPunchNo || id)
-            );
-          }
-          markLoaded('inventory', snap.metadata.fromCache);
-          updateOverallConnection();
-        },
-        (err) => handleSnapshotErr(invPath, err)
-      )
-    );
+            updateOverallConnection();
+          },
+          (err) => handleSnapshotErr(invPath, err)
+        )
+      );
 
-    const mntPath = `users/${activeUid}/mounting`;
-    unsubs.push(
-      onSnapshot(
-        query(
-          collection(db, 'users', activeUid, 'mounting'),
-          where('ownerId', '==', activeUid),
-          limit(REPORT_LIMIT)
-        ),
-        { includeMetadataChanges: true },
-        (snap) => {
-          if (cancelled) return;
-          if (snap.metadata.hasPendingWrites) {
-            setSyncState('saving');
-            return;
-          }
-          if (dirtyMountingRef.current || inFlightRef.current.mounting) {
+      const mntPath = `workspaces/${SHARED_WORKSPACE_ID}/mounting`;
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'workspaces', SHARED_WORKSPACE_ID, 'mounting'),
+            where('workspaceId', '==', SHARED_WORKSPACE_ID),
+            limit(REPORT_LIMIT)
+          ),
+          { includeMetadataChanges: true },
+          (snap) => {
+            if (cancelled) return;
+            if (snap.metadata.hasPendingWrites) {
+              setSyncState('saving');
+              return;
+            }
+            if (dirtyMountingRef.current || inFlightRef.current.mounting) {
+              if (!snap.metadata.fromCache) {
+                pendingRemoteWhileDirtyRef.current.mounting = true;
+              }
+              markLoaded('mounting', snap.metadata.fromCache);
+              return;
+            }
+            const items = sortBySrNo(
+              snap.docs.map((d) => d.data() as MountingLogRow)
+            );
+            syncedMountingRef.current = buildJsonMap(
+              items,
+              sanitizeMountingPayload
+            );
+            mountingRef.current = items;
+            setMountingRows(items);
+            if (!snap.metadata.fromCache) {
+              setSyncError(null);
+              recordRemoteChanges<Record<string, unknown>>(
+                'mounting',
+                'Mount B',
+                snap.docChanges(),
+                (d, id) => String(d.fleetNumber || d.stsPunchNo || id)
+              );
+            }
             markLoaded('mounting', snap.metadata.fromCache);
-            return;
-          }
-          const items = sortBySrNo(
-            snap.docs.map((d) => d.data() as MountingLogRow)
-          );
-          syncedMountingRef.current = buildJsonMap(
-            items,
-            sanitizeMountingPayload
-          );
-          setMountingRows(items);
-          if (!snap.metadata.fromCache) {
-            setSyncError(null);
-            recordRemoteChanges<Record<string, unknown>>(
-              'mounting',
-              'Mount B',
-              snap.docChanges(),
-              (d, id) => String(d.fleetNumber || d.stsPunchNo || id)
-            );
-          }
-          markLoaded('mounting', snap.metadata.fromCache);
-          updateOverallConnection();
-        },
-        (err) => handleSnapshotErr(mntPath, err)
-      )
-    );
+            updateOverallConnection();
+          },
+          (err) => handleSnapshotErr(mntPath, err)
+        )
+      );
 
-    const ordPath = `users/${activeUid}/orders`;
-    unsubs.push(
-      onSnapshot(
-        query(
-          collection(db, 'users', activeUid, 'orders'),
-          where('ownerId', '==', activeUid),
-          limit(REPORT_LIMIT)
-        ),
-        { includeMetadataChanges: true },
-        (snap) => {
-          if (cancelled) return;
-          if (snap.metadata.hasPendingWrites) {
-            setSyncState('saving');
-            return;
-          }
-          if (dirtyOrdersRef.current || inFlightRef.current.orders) {
-            markLoaded('orders', snap.metadata.fromCache);
-            return;
-          }
-          const items = sortOrders(
-            snap.docs.map((d) => d.data() as OrderReceiptRow)
-          );
-          syncedOrdersRef.current = buildJsonMap(
-            items,
-            sanitizeOrderReceiptPayload
-          );
-          setOrderReceiptRows(items);
-          if (!snap.metadata.fromCache) {
-            setSyncError(null);
-            recordRemoteChanges<Record<string, unknown>>(
-              'orders',
-              'Order',
-              snap.docChanges(),
-              (d, id) => String(d.tyrePunchNo || id)
+      const ordPath = `workspaces/${SHARED_WORKSPACE_ID}/orders`;
+      unsubs.push(
+        onSnapshot(
+          query(
+            collection(db, 'workspaces', SHARED_WORKSPACE_ID, 'orders'),
+            where('workspaceId', '==', SHARED_WORKSPACE_ID),
+            limit(REPORT_LIMIT)
+          ),
+          { includeMetadataChanges: true },
+          (snap) => {
+            if (cancelled) return;
+            if (snap.metadata.hasPendingWrites) {
+              setSyncState('saving');
+              return;
+            }
+            if (dirtyOrdersRef.current || inFlightRef.current.orders) {
+              if (!snap.metadata.fromCache) {
+                pendingRemoteWhileDirtyRef.current.orders = true;
+              }
+              markLoaded('orders', snap.metadata.fromCache);
+              return;
+            }
+            const items = sortOrders(
+              snap.docs.map((d) => d.data() as OrderReceiptRow)
             );
-          }
-          markLoaded('orders', snap.metadata.fromCache);
-          updateOverallConnection();
-        },
-        (err) => handleSnapshotErr(ordPath, err)
-      )
-    );
+            syncedOrdersRef.current = buildJsonMap(
+              items,
+              sanitizeOrderReceiptPayload
+            );
+            ordersRef.current = items;
+            setOrderReceiptRows(items);
+            if (!snap.metadata.fromCache) {
+              setSyncError(null);
+              recordRemoteChanges<Record<string, unknown>>(
+                'orders',
+                'Order',
+                snap.docChanges(),
+                (d, id) => String(d.tyrePunchNo || id)
+              );
+            }
+            markLoaded('orders', snap.metadata.fromCache);
+            updateOverallConnection();
+          },
+          (err) => handleSnapshotErr(ordPath, err)
+        )
+      );
+    };
+
+    void initSharedListeners();
 
     // Flush pending local edits immediately if user switches app/tab or closes browser
     const handleVisibilityOrHide = () => {
@@ -1047,7 +1298,7 @@ export default function App() {
       await flushPendingCloudSaves(activeUid);
       setEmptyPromptDismissed(true);
       showNotice(
-        `Uploaded device data to ${user?.email ?? 'your account'}: ${localUnits.length} units, ${localInv.length} receipts, ${localMnt.length} mounts, ${localOrd.length} orders.`
+        `Uploaded device data to shared live workspace: ${localUnits.length} units, ${localInv.length} receipts, ${localMnt.length} mounts, ${localOrd.length} orders.`
       );
     } catch (err) {
       if (isQuotaExceededError(err)) {
@@ -1083,21 +1334,18 @@ export default function App() {
         return;
       }
 
-      // Pull fresh server snapshots for all 4 collections
+      // Pull fresh server snapshots for all 4 shared collections
       const [srvUnits, srvInv, srvMnt, srvOrd] = await Promise.all([
-        fetchCollectionFromServer<FleetUnit>(activeUid, 'units', UNITS_LIMIT),
-        fetchCollectionFromServer<NewTyreReceiptRow>(
-          activeUid,
+        fetchSharedCollectionFromServer<FleetUnit>('units', UNITS_LIMIT),
+        fetchSharedCollectionFromServer<NewTyreReceiptRow>(
           'inventory',
           REPORT_LIMIT
         ),
-        fetchCollectionFromServer<MountingLogRow>(
-          activeUid,
+        fetchSharedCollectionFromServer<MountingLogRow>(
           'mounting',
           REPORT_LIMIT
         ),
-        fetchCollectionFromServer<OrderReceiptRow>(
-          activeUid,
+        fetchSharedCollectionFromServer<OrderReceiptRow>(
           'orders',
           REPORT_LIMIT
         ),
@@ -1113,6 +1361,10 @@ export default function App() {
       syncedMountingRef.current = buildJsonMap(nextMnt, sanitizeMountingPayload);
       syncedOrdersRef.current = buildJsonMap(nextOrd, sanitizeOrderReceiptPayload);
 
+      unitsRef.current = nextUnits;
+      inventoryRef.current = nextInv;
+      mountingRef.current = nextMnt;
+      ordersRef.current = nextOrd;
       setUnits(nextUnits);
       setInventoryRows(nextInv);
       setMountingRows(nextMnt);
@@ -1121,7 +1373,7 @@ export default function App() {
       setSyncState('live');
       setQuotaNotice(null);
       showNotice(
-        `Synced live from server: ${nextUnits.length} units · ${nextInv.length} receipts · ${nextMnt.length} mounts · ${nextOrd.length} orders.`
+        `Synced live from shared server: ${nextUnits.length} units · ${nextInv.length} receipts · ${nextMnt.length} mounts · ${nextOrd.length} orders.`
       );
     } catch (err) {
       if (isQuotaExceededError(err)) {
@@ -1137,6 +1389,71 @@ export default function App() {
     }
   };
 
+  const handleMergeLegacyToShared = async () => {
+    if (!activeUid || !legacyDataAvailable) return;
+    setMigratingLegacy(true);
+    try {
+      const mergeById = <T extends { id: string }>(
+        current: T[],
+        legacy: T[]
+      ): T[] => {
+        const map = new Map<string, T>();
+        for (const item of current) map.set(item.id, item);
+        for (const item of legacy) map.set(item.id, item);
+        return Array.from(map.values());
+      };
+
+      const nextUnits = sortUnits(
+        mergeById(unitsRef.current, legacyDataAvailable.units)
+      );
+      const nextInv = sortBySrNo(
+        mergeById(inventoryRef.current, legacyDataAvailable.inventory)
+      );
+      const nextMnt = sortBySrNo(
+        mergeById(mountingRef.current, legacyDataAvailable.mounting)
+      );
+      const nextOrd = sortOrders(
+        mergeById(ordersRef.current, legacyDataAvailable.orders)
+      );
+
+      dirtyUnitsRef.current = true;
+      dirtyInventoryRef.current = true;
+      dirtyMountingRef.current = true;
+      dirtyOrdersRef.current = true;
+      mutVerRef.current.units += 1;
+      mutVerRef.current.inventory += 1;
+      mutVerRef.current.mounting += 1;
+      mutVerRef.current.orders += 1;
+
+      unitsRef.current = nextUnits;
+      inventoryRef.current = nextInv;
+      mountingRef.current = nextMnt;
+      ordersRef.current = nextOrd;
+      setUnits(nextUnits);
+      setInventoryRows(nextInv);
+      setMountingRows(nextMnt);
+      setOrderReceiptRows(nextOrd);
+
+      await flushPendingCloudSaves(activeUid);
+      await markSharedWorkspaceMigrated();
+      setLegacyDataAvailable(null);
+      showNotice(
+        `Synced your original registered data to all users: ${nextUnits.length} units · ${nextInv.length} receipts · ${nextMnt.length} mounts · ${nextOrd.length} orders.`
+      );
+    } catch (err) {
+      if (isQuotaExceededError(err)) {
+        setQuotaNotice(
+          'Free daily database quota exceeded. Quota resets tomorrow at midnight Pacific time.'
+        );
+      } else {
+        setSyncError('Could not sync previous data to shared workspace. Please retry.');
+        setSyncState('error');
+      }
+    } finally {
+      setMigratingLegacy(false);
+    }
+  };
+
   const handleLoadSampleDataToCloud = async () => {
     if (!activeUid) return;
     setSeedingCloud(true);
@@ -1145,6 +1462,10 @@ export default function App() {
       dirtyInventoryRef.current = true;
       dirtyMountingRef.current = true;
       dirtyOrdersRef.current = true;
+      mutVerRef.current.units += 1;
+      mutVerRef.current.inventory += 1;
+      mutVerRef.current.mounting += 1;
+      mutVerRef.current.orders += 1;
       unitsRef.current = sortUnits(INITIAL_FLEET_UNITS);
       inventoryRef.current = sortBySrNo(INITIAL_INVENTORY_RECEIPTS);
       mountingRef.current = sortBySrNo(INITIAL_MOUNTING_LOGS);
@@ -1154,9 +1475,8 @@ export default function App() {
       setMountingRows(mountingRef.current);
       setOrderReceiptRows(ordersRef.current);
       await flushPendingCloudSaves(activeUid);
-      await markWorkspaceSampleLoaded(activeUid);
       setEmptyPromptDismissed(true);
-      showNotice('Sample fleet data loaded into your Gmail cloud workspace.');
+      showNotice('Sample fleet data loaded into the shared live workspace.');
     } catch (err) {
       if (isQuotaExceededError(err)) {
         setQuotaNotice(
@@ -1971,7 +2291,44 @@ export default function App() {
           {cloudLoading && (
             <div className="no-print mb-3 flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-white border border-[#DCD6FA] text-xs font-semibold text-slate-700">
               <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
-              Loading live data for {user?.email}…
+              Loading live shared fleet data…
+            </div>
+          )}
+          {legacyDataAvailable && !cloudLoading && (
+            <div className="no-print mb-4 rounded-2xl bg-[#F2EFFE] border border-[#C6BDF5] px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-slate-800">
+                <span className="font-extrabold text-[#38269C]">
+                  Previous registered data found:{' '}
+                </span>
+                {legacyDataAvailable.units.length} units ·{' '}
+                {legacyDataAvailable.inventory.length} receipts ·{' '}
+                {legacyDataAvailable.mounting.length} mounts ·{' '}
+                {legacyDataAvailable.orders.length} orders. Sync it so every
+                user page shows the exact same live data.
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={migratingLegacy}
+                  onClick={handleMergeLegacyToShared}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full glass-purple border border-[#A394E4]/70 text-xs font-extrabold text-white cursor-pointer disabled:opacity-60"
+                >
+                  {migratingLegacy ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="w-3.5 h-3.5" />
+                  )}
+                  Sync to All Users
+                </button>
+                <button
+                  type="button"
+                  disabled={migratingLegacy}
+                  onClick={() => setLegacyDataAvailable(null)}
+                  className="px-2.5 py-1.5 rounded-full text-xs font-bold text-slate-600 hover:bg-white cursor-pointer"
+                >
+                  Dismiss
+                </button>
+              </div>
             </div>
           )}
           {showEmptyWorkspaceSetup && (
@@ -1982,9 +2339,9 @@ export default function App() {
                     Welcome, {user?.displayName || user?.email}
                   </h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Your Gmail cloud workspace is empty. Upload existing data
-                    from this device, load sample records, or start fresh and
-                    import your fleet Excel list.
+                    The shared live fleet workspace is empty. Upload existing
+                    data from this device, load sample records, or import your
+                    fleet Excel list so all users see it live.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">

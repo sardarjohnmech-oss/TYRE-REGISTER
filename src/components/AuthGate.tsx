@@ -60,8 +60,9 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onContinueOffline }) => {
           Sign in with your Gmail
         </h2>
         <p className="text-sm text-slate-600 leading-relaxed mb-6">
-          Each Gmail account gets its own private live cloud workspace on the
-          free database tier, automatically synced across all your devices.
+          Sign in to access the shared live Fleet Tyre Register. Every update is
+          synced in real time so all signed-in users and devices see the exact
+          same registered data.
         </p>
 
         {errorMsg && (
@@ -92,7 +93,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({ onContinueOffline }) => {
         <div className="mt-5 pt-4 border-t border-slate-100 flex items-center justify-between gap-3">
           <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>Free tier · Private per account</span>
+            <span>Free tier · Shared live workspace</span>
           </div>
           <button
             type="button"

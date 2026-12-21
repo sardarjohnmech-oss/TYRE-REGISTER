@@ -21,6 +21,10 @@ service cloud.firestore {
       return isVerified() && request.auth.uid == userId;
     }
 
+    function isSharedWorkspaceId(workspaceId) {
+      return workspaceId == 'fleet-main';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -53,19 +57,46 @@ service cloud.firestore {
       return exists(/databases/$(database)/documents/users/$(userId));
     }
 
+    function sharedWorkspaceExists(workspaceId) {
+      return exists(/databases/$(database)/documents/workspaces/$(workspaceId));
+    }
+
+    function isSharedMember(workspaceId) {
+      return isVerified()
+        && isSharedWorkspaceId(workspaceId)
+        && exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
     // ------------------------------------------------------------------
-    // Validation Blueprints
+    // Shared Workspace Validation Blueprints
     // ------------------------------------------------------------------
-    function isValidWorkspace(data, userId) {
-      return data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'sampleLoaded', 'createdAt', 'updatedAt'])
+    function isValidSharedWorkspace(data, workspaceId) {
+      return data.keys().hasAll(['workspaceId', 'ownerId', 'accessMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'ownerId', 'accessMode', 'migratedFromLegacy', 'createdAt', 'updatedAt'])
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
         && isValidId(data.ownerId)
-        && data.ownerId == userId
-        && optBool(data, 'sampleLoaded')
+        && data.accessMode == 'shared'
+        && optBool(data, 'migratedFromLegacy')
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
+    function isValidWorkspaceMember(data, workspaceId, memberId) {
+      return data.keys().hasAll(['workspaceId', 'memberId', 'role', 'joinedAt', 'updatedAt'])
+        && data.keys().hasOnly(['workspaceId', 'memberId', 'role', 'joinedAt', 'updatedAt'])
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.memberId)
+        && data.memberId == memberId
+        && data.role == 'editor'
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Shared Business Entity Validation Blueprints
+    // ------------------------------------------------------------------
     function isValidAxleConfig(cfg) {
       return cfg is map
         && cfg.keys().hasAll(['profileLabel', 'hasFrontAxle', 'rearAxleCount', 'rearAxleType', 'spareCount'])
@@ -89,20 +120,8 @@ service cloud.firestore {
         ]);
     }
 
-    function isValidFleetUnit(data, userId, unitId) {
-      return data.keys().hasAll([
-          'ownerId', 'id', 'unitNumber', 'description', 'category',
-          'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
-          'remark', 'tyres', 'createdAt', 'updatedAt'
-        ])
-        && data.keys().hasOnly([
-          'ownerId', 'id', 'unitNumber', 'description', 'category',
-          'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
-          'remark', 'wheelySafeInstalled', 'tpmsInstalled', 'tyres',
-          'createdAt', 'updatedAt'
-        ])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+    function isValidFleetUnitCore(data, unitId) {
+      return isValidId(data.ownerId)
         && isValidId(data.id)
         && data.id == unitId
         && strMax(data.unitNumber, 64)
@@ -121,21 +140,27 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidInventoryReceipt(data, userId, rowId) {
+    function isValidSharedFleetUnit(data, workspaceId, unitId) {
       return data.keys().hasAll([
-          'ownerId', 'id', 'srNo', 'branchPlant', 'receiptDate',
-          'partNo', 'dot', 'stsPunchNo', 'manufacturer', 'mfgSerialNo',
-          'tyreSize', 'tyrePattern', 'unitCost', 'originalTreadDepth',
-          'remarks', 'createdAt', 'updatedAt'
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'unitNumber', 'description',
+          'category', 'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
+          'remark', 'tyres', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'id', 'srNo', 'branchPlant', 'receiptDate',
-          'partNo', 'dot', 'stsPunchNo', 'manufacturer', 'mfgSerialNo',
-          'tyreSize', 'tyrePattern', 'unitCost', 'originalTreadDepth',
-          'remarks', 'createdAt', 'updatedAt'
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'unitNumber', 'description',
+          'category', 'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
+          'remark', 'wheelySafeInstalled', 'tpmsInstalled', 'tyres',
+          'createdAt', 'updatedAt'
         ])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && isValidFleetUnitCore(data, unitId);
+    }
+
+    function isValidInventoryCore(data, rowId) {
+      return isValidId(data.ownerId)
         && isValidId(data.id)
         && data.id == rowId
         && numRange(data.srNo, 0, 1000000)
@@ -155,21 +180,28 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidMountingLog(data, userId, rowId) {
+    function isValidSharedInventoryReceipt(data, workspaceId, rowId) {
       return data.keys().hasAll([
-          'ownerId', 'id', 'srNo', 'branchPlant', 'date',
-          'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
-          'fitmentPosition', 'demountingTreadDepth', 'dot', 'remarks',
-          'createdAt', 'updatedAt'
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'srNo', 'branchPlant',
+          'receiptDate', 'partNo', 'dot', 'stsPunchNo', 'manufacturer',
+          'mfgSerialNo', 'tyreSize', 'tyrePattern', 'unitCost',
+          'originalTreadDepth', 'remarks', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'id', 'srNo', 'branchPlant', 'date',
-          'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
-          'odometerKms', 'fitmentPosition', 'demountingTreadDepth',
-          'dot', 'remarks', 'createdAt', 'updatedAt'
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'srNo', 'branchPlant',
+          'receiptDate', 'partNo', 'dot', 'stsPunchNo', 'manufacturer',
+          'mfgSerialNo', 'tyreSize', 'tyrePattern', 'unitCost',
+          'originalTreadDepth', 'remarks', 'createdAt', 'updatedAt'
         ])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && isValidInventoryCore(data, rowId);
+    }
+
+    function isValidMountingCore(data, rowId) {
+      return isValidId(data.ownerId)
         && isValidId(data.id)
         && data.id == rowId
         && numRange(data.srNo, 0, 1000000)
@@ -188,19 +220,28 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    function isValidOrderReceipt(data, userId, rowId) {
+    function isValidSharedMountingLog(data, workspaceId, rowId) {
       return data.keys().hasAll([
-          'ownerId', 'id', 'tyrePunchNo', 'tyreSize', 'purchaseDate',
-          'lpoBranchLocation', 'opNo', 'opFleet', 'make', 'pattern',
-          'dotCode', 'createdAt', 'updatedAt'
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'srNo', 'branchPlant',
+          'date', 'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
+          'fitmentPosition', 'demountingTreadDepth', 'dot', 'remarks',
+          'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'ownerId', 'id', 'tyrePunchNo', 'tyreSize', 'purchaseDate',
-          'lpoBranchLocation', 'opNo', 'opFleet', 'make', 'pattern',
-          'dotCode', 'createdAt', 'updatedAt'
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'srNo', 'branchPlant',
+          'date', 'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
+          'odometerKms', 'fitmentPosition', 'demountingTreadDepth',
+          'dot', 'remarks', 'createdAt', 'updatedAt'
         ])
-        && isValidId(data.ownerId)
-        && data.ownerId == userId
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && isValidMountingCore(data, rowId);
+    }
+
+    function isValidOrderCore(data, rowId) {
+      return isValidId(data.ownerId)
         && isValidId(data.id)
         && data.id == rowId
         && strMax(data.tyrePunchNo, 64)
@@ -216,8 +257,269 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidSharedOrderReceipt(data, workspaceId, rowId) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'tyrePunchNo', 'tyreSize',
+          'purchaseDate', 'lpoBranchLocation', 'opNo', 'opFleet', 'make',
+          'pattern', 'dotCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'updatedBy', 'id', 'tyrePunchNo', 'tyreSize',
+          'purchaseDate', 'lpoBranchLocation', 'opNo', 'opFleet', 'make',
+          'pattern', 'dotCode', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workspaceId)
+        && data.workspaceId == workspaceId
+        && isValidId(data.updatedBy)
+        && data.updatedBy == request.auth.uid
+        && isValidOrderCore(data, rowId);
+    }
+
+    // Legacy private workspace blueprints
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'sampleLoaded', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && optBool(data, 'sampleLoaded')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFleetUnit(data, userId, unitId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'unitNumber', 'description', 'category',
+          'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
+          'remark', 'tyres', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'unitNumber', 'description', 'category',
+          'axleConfig', 'lastInspected', 'odometerKm', 'odometerDate',
+          'remark', 'wheelySafeInstalled', 'tpmsInstalled', 'tyres',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidFleetUnitCore(data, unitId);
+    }
+
+    function isValidInventoryReceipt(data, userId, rowId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'receiptDate',
+          'partNo', 'dot', 'stsPunchNo', 'manufacturer', 'mfgSerialNo',
+          'tyreSize', 'tyrePattern', 'unitCost', 'originalTreadDepth',
+          'remarks', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'receiptDate',
+          'partNo', 'dot', 'stsPunchNo', 'manufacturer', 'mfgSerialNo',
+          'tyreSize', 'tyrePattern', 'unitCost', 'originalTreadDepth',
+          'remarks', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidInventoryCore(data, rowId);
+    }
+
+    function isValidMountingLog(data, userId, rowId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'date',
+          'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
+          'fitmentPosition', 'demountingTreadDepth', 'dot', 'remarks',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'srNo', 'branchPlant', 'date',
+          'fleetNumber', 'stsPunchNo', 'actionType', 'reason',
+          'odometerKms', 'fitmentPosition', 'demountingTreadDepth',
+          'dot', 'remarks', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidMountingCore(data, rowId);
+    }
+
+    function isValidOrderReceipt(data, userId, rowId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'tyrePunchNo', 'tyreSize', 'purchaseDate',
+          'lpoBranchLocation', 'opNo', 'opFleet', 'make', 'pattern',
+          'dotCode', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'tyrePunchNo', 'tyreSize', 'purchaseDate',
+          'lpoBranchLocation', 'opNo', 'opFleet', 'make', 'pattern',
+          'dotCode', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidOrderCore(data, rowId);
+    }
+
     // ------------------------------------------------------------------
-    // /users/{userId} — Private workspace root
+    // /workspaces/{workspaceId} — Shared live fleet workspace ('fleet-main')
+    // ------------------------------------------------------------------
+    match /workspaces/{workspaceId} {
+      allow get: if isVerified() && isValidId(workspaceId) && isSharedWorkspaceId(workspaceId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(workspaceId)
+        && isSharedWorkspaceId(workspaceId)
+        && isValidSharedWorkspace(incoming(), workspaceId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSharedMember(workspaceId)
+        && isValidId(workspaceId)
+        && isValidSharedWorkspace(incoming(), workspaceId)
+        && incoming().workspaceId == existing().workspaceId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['migratedFromLegacy', 'updatedAt']);
+      allow delete: if false;
+
+      // Active team members (zero PII)
+      match /members/{memberId} {
+        allow get: if isVerified()
+          && isValidId(workspaceId)
+          && isSharedWorkspaceId(workspaceId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid;
+        allow list: if false;
+        allow create: if isVerified()
+          && isValidId(workspaceId)
+          && isSharedWorkspaceId(workspaceId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid
+          && isValidWorkspaceMember(incoming(), workspaceId, memberId)
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time
+          && sharedWorkspaceExists(workspaceId);
+        allow update: if isVerified()
+          && isValidId(workspaceId)
+          && isSharedWorkspaceId(workspaceId)
+          && isValidId(memberId)
+          && memberId == request.auth.uid
+          && isValidWorkspaceMember(incoming(), workspaceId, memberId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().memberId == existing().memberId
+          && incoming().role == existing().role
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['updatedAt']);
+        allow delete: if false;
+      }
+
+      // Shared Fleet Register units
+      match /units/{unitId} {
+        allow get: if isSharedMember(workspaceId) && isValidId(unitId);
+        allow list: if isSharedMember(workspaceId) && existing().workspaceId == workspaceId;
+        allow create: if isSharedMember(workspaceId)
+          && isValidId(unitId)
+          && isValidSharedFleetUnit(incoming(), workspaceId, unitId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && sharedWorkspaceExists(workspaceId);
+        allow update: if isSharedMember(workspaceId)
+          && isValidId(unitId)
+          && isValidSharedFleetUnit(incoming(), workspaceId, unitId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'unitNumber', 'description', 'category', 'axleConfig',
+            'lastInspected', 'odometerKm', 'odometerDate', 'remark',
+            'wheelySafeInstalled', 'tpmsInstalled', 'tyres',
+            'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isSharedMember(workspaceId) && isValidId(unitId);
+      }
+
+      // Shared New Tyre Receipt (Report A)
+      match /inventory/{rowId} {
+        allow get: if isSharedMember(workspaceId) && isValidId(rowId);
+        allow list: if isSharedMember(workspaceId) && existing().workspaceId == workspaceId;
+        allow create: if isSharedMember(workspaceId)
+          && isValidId(rowId)
+          && isValidSharedInventoryReceipt(incoming(), workspaceId, rowId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && sharedWorkspaceExists(workspaceId);
+        allow update: if isSharedMember(workspaceId)
+          && isValidId(rowId)
+          && isValidSharedInventoryReceipt(incoming(), workspaceId, rowId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'srNo', 'branchPlant', 'receiptDate', 'partNo', 'dot',
+            'stsPunchNo', 'manufacturer', 'mfgSerialNo', 'tyreSize',
+            'tyrePattern', 'unitCost', 'originalTreadDepth', 'remarks',
+            'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isSharedMember(workspaceId) && isValidId(rowId);
+      }
+
+      // Shared Tyre Mounting & Demounting (Report B)
+      match /mounting/{rowId} {
+        allow get: if isSharedMember(workspaceId) && isValidId(rowId);
+        allow list: if isSharedMember(workspaceId) && existing().workspaceId == workspaceId;
+        allow create: if isSharedMember(workspaceId)
+          && isValidId(rowId)
+          && isValidSharedMountingLog(incoming(), workspaceId, rowId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && sharedWorkspaceExists(workspaceId);
+        allow update: if isSharedMember(workspaceId)
+          && isValidId(rowId)
+          && isValidSharedMountingLog(incoming(), workspaceId, rowId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'srNo', 'branchPlant', 'date', 'fleetNumber', 'stsPunchNo',
+            'actionType', 'reason', 'odometerKms', 'fitmentPosition',
+            'demountingTreadDepth', 'dot', 'remarks',
+            'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isSharedMember(workspaceId) && isValidId(rowId);
+      }
+
+      // Shared New Tyre Order Receipt
+      match /orders/{rowId} {
+        allow get: if isSharedMember(workspaceId) && isValidId(rowId);
+        allow list: if isSharedMember(workspaceId) && existing().workspaceId == workspaceId;
+        allow create: if isSharedMember(workspaceId)
+          && isValidId(rowId)
+          && isValidSharedOrderReceipt(incoming(), workspaceId, rowId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && sharedWorkspaceExists(workspaceId);
+        allow update: if isSharedMember(workspaceId)
+          && isValidId(rowId)
+          && isValidSharedOrderReceipt(incoming(), workspaceId, rowId)
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'tyrePunchNo', 'tyreSize', 'purchaseDate', 'lpoBranchLocation',
+            'opNo', 'opFleet', 'make', 'pattern', 'dotCode',
+            'updatedBy', 'updatedAt'
+          ]);
+        allow delete: if isSharedMember(workspaceId) && isValidId(rowId);
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // /users/{userId} — Legacy private workspace (retained for safe migration)
     // ------------------------------------------------------------------
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
@@ -236,7 +538,6 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['sampleLoaded', 'updatedAt']);
       allow delete: if isOwner(userId) && isValidId(userId);
 
-      // Fleet Register units
       match /units/{unitId} {
         allow get: if isOwner(userId) && isValidId(unitId);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
@@ -261,7 +562,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(unitId);
       }
 
-      // New Tyre Receipt (Report A)
       match /inventory/{rowId} {
         allow get: if isOwner(userId) && isValidId(rowId);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
@@ -286,7 +586,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(rowId);
       }
 
-      // Tyre Mounting & Demounting (Report B)
       match /mounting/{rowId} {
         allow get: if isOwner(userId) && isValidId(rowId);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
@@ -311,7 +610,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(rowId);
       }
 
-      // New Tyre Order Receipt
       match /orders/{rowId} {
         allow get: if isOwner(userId) && isValidId(rowId);
         allow list: if isOwner(userId) && existing().ownerId == request.auth.uid;
